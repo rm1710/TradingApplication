@@ -31,15 +31,12 @@ public class AuthController {
 		return new ResponseEntity<>(auth, HttpStatus.CREATED);
 	}
 	
-	
 	@PostMapping("/signin")
 	public ResponseEntity<AuthResponse> login(@RequestBody UserEntity user) throws Exception{
 		AuthResponse auth= userService.signin(user);
 		return new ResponseEntity<>(auth,HttpStatus.ACCEPTED);
 
 	}
-	
-	
 	
 	public ResponseEntity<AuthResponse> verifySigningOtp(@PathVariable String otp, @RequestParam String id) throws Exception{
 		AuthResponse auth= userService.VerifyOTP(otp,id);

@@ -3,6 +3,7 @@ package com.trading.service;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 import com.trading.entity.UserEntity;
 import com.trading.enums.VerificationType;
@@ -10,10 +11,13 @@ import com.trading.models.TwoFactorAuth;
 import com.trading.repository.UserRepository;
 import com.trading.security.JwtProvider;
 
+@Service
 public class UserService {
+	
 	@Autowired
 	private UserRepository userRepository;
 	
+	@Autowired
 	private JwtProvider jwtProvider;
 	
 	public UserEntity findUserProfileByJwt(String jwt) throws Exception {
@@ -51,7 +55,7 @@ public class UserService {
 		return userRepository.save(user);
 	}
 	
-	UserEntity updatePassword(UserEntity user, String newPassword) {
+	public UserEntity updatePassword(UserEntity user, String newPassword) {
 		user.setPassword(newPassword);
 		return  userRepository.save(user);
 	}

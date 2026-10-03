@@ -1,5 +1,7 @@
 package com.trading.service;
 
+import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -25,15 +27,16 @@ public class ForgotPasswordService {
 	}
 	
 	public ForgotPasswordTokenEntity findById(String Id) {
-		return null;
+		Optional<ForgotPasswordTokenEntity> token= forgotPasswordRepository.findById(Id);
+		return token.orElse(null);
 	}
 	
 	public ForgotPasswordTokenEntity findByUser(String userId) {
-		return null;
+		return forgotPasswordRepository.findByUserId(userId);
 	}
 	
 	void deleteToken(ForgotPasswordTokenEntity token) {
-		
+		forgotPasswordRepository.delete(token);
 	}
 	
 	

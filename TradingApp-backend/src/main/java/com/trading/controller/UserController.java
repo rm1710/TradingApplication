@@ -1,13 +1,24 @@
 package com.trading.controller;
 
+import com.trading.entity.ForgotPasswordTokenEntity;
 import com.trading.entity.UserEntity;
 import com.trading.entity.VerificationCode;
 import com.trading.enums.VerificationType;
+import com.trading.models.ApiResponseModel;
+import com.trading.models.AuthResponse;
+import com.trading.models.ForgotPasswordTokenRequest;
+import com.trading.models.ResetPasswordRequest;
 import com.trading.service.EmailService;
+import com.trading.service.ForgotPasswordService;
 import com.trading.service.UserService;
 import com.trading.service.VerificationCodeService;
+import com.trading.utils.OtpUtils;
 
 import lombok.RequiredArgsConstructor;
+
+import static com.trading.enums.VerificationType.EMAIL;
+
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -21,11 +32,15 @@ public class UserController {
 
 	@Autowired
     private final UserService userService;
+	
 	@Autowired
 	private VerificationCodeService verificationCodeService;
 	
 	@Autowired
     private final EmailService emailService;
+	
+	@Autowired
+	private ForgotPasswordService forgotPasswordService;
 
     @GetMapping("/profile")
     public ResponseEntity<UserEntity> getUserProfile(
@@ -46,7 +61,7 @@ public class UserController {
         if(verificationCode==null) {
         	verificationCode=verificationCodeService.sendVerificationCode(user,verificationType);
         }
-        if(verificationType.equals(verificationType.EMAIL)) {
+        if(verificationType.equals(EMAIL)) {
         	emailService.sendVerificationOtpEmail(user.getEmail(), verificationCode.getOtp());
         }
         return new ResponseEntity<>("OTP sent successfully",HttpStatus.OK);
@@ -60,7 +75,7 @@ public class UserController {
     	
     	VerificationCode verificationCode= verificationCodeService.getVerificationCodeByUser(user.getId());
     	
-    	String sendTo= verificationCode.getVerificationType().equals(VerificationType.EMAIL)?verificationCode.getEmail():verificationCode.getMobile();
+    	String sendTo= verificationCode.getVerificationType().equals(EMAIL)?verificationCode.getEmail():verificationCode.getMobile();
     	
     	boolean isVerified= verificationCode.getOtp().equals(otp);
     	
@@ -74,4 +89,53 @@ public class UserController {
     	
     	throw new Exception("wrong otp inserted");
     }
+    
+    
+    @PostMapping("/reset-password/send-otp")
+    public ResponseEntity<AuthResponse> sendForgotPasswordOtp(
+            @RequestHeader("Authorization") String jwt,
+            @RequestBody ForgotPasswordTokenRequest req) throws Exception{
+    	UserEntity user = userService.findUserByEmail(req.getSendTo());
+    	String otp= OtpUtils.generateOTP();
+    	UUID uuid = UUID.randomUUID();
+    	String id= uuid.toString();
+    	
+    	ForgotPasswordTokenEntity token = forgotPasswordService.findByUser(id);
+    	
+    	if(token == null) {
+    		token=forgotPasswordService.createToken(user, id, otp,req.getVerificationType(),req.getSendTo());
+    	}
+    	
+    	if(req.getVerificationType().equals(EMAIL)) {
+    		emailService.sendVerificationOtpEmail(
+    				user.getEmail(),
+    				token.getOtp());
+    	}
+    	
+    	AuthResponse response= new AuthResponse();
+    	response.setSession(token.getId());
+    	response.setMessage("Password reset otp sent successfully");
+    	
+    	
+        return new ResponseEntity<>(response,HttpStatus.OK);
+    }
+    
+    @PatchMapping("/reset-password/verify-otp")
+    public ResponseEntity<ApiResponseModel> resetPassword(
+    		@RequestParam String id,
+    		@RequestBody ResetPasswordRequest req,
+            @RequestHeader("Authorization") String jwt) throws Exception {
+    	
+    	ForgotPasswordTokenEntity forgotPasswordToken= forgotPasswordService.findById(id);
+    	
+    	boolean isVerified= forgotPasswordToken.getOtp().equals(req.getOtp());
+    	
+    	if(isVerified) {
+    		userService.updatePassword(forgotPasswordToken.getUser(), req.getPassword());
+    		ApiResponseModel res= new ApiResponseModel();
+    		res.setMessage("password update successfully");
+    		return new ResponseEntity<>(res,HttpStatus.ACCEPTED);
+    	}
+    	throw new Exception("wrong otp");
+    } 
 }
