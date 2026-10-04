@@ -2,7 +2,7 @@ package com.trading.controller;
 
 import com.trading.entity.ForgotPasswordTokenEntity;
 import com.trading.entity.UserEntity;
-import com.trading.entity.VerificationCode;
+import com.trading.entity.VerificationCodeEntity;
 import com.trading.enums.VerificationType;
 import com.trading.models.ApiResponseModel;
 import com.trading.models.AuthResponse;
@@ -11,7 +11,7 @@ import com.trading.models.ResetPasswordRequest;
 import com.trading.service.EmailService;
 import com.trading.service.ForgotPasswordService;
 import com.trading.service.UserService;
-import com.trading.service.VerificationCodeService;
+import com.trading.service.serviceImpl.VerificationCodeService;
 import com.trading.utils.OtpUtils;
 
 import lombok.RequiredArgsConstructor;
@@ -56,7 +56,7 @@ public class UserController {
 
         UserEntity user = userService.findUserProfileByJwt(jwt);
         
-        VerificationCode verificationCode=verificationCodeService.getVerificationCodeByUser(user.getId());
+        VerificationCodeEntity verificationCode=verificationCodeService.getVerificationCodeByUser(user.getId());
         		
         if(verificationCode==null) {
         	verificationCode=verificationCodeService.sendVerificationCode(user,verificationType);
@@ -73,7 +73,7 @@ public class UserController {
             @RequestHeader("Authorization") String jwt) throws Exception {
     	UserEntity user= userService.findUserProfileByJwt(jwt);
     	
-    	VerificationCode verificationCode= verificationCodeService.getVerificationCodeByUser(user.getId());
+    	VerificationCodeEntity verificationCode= verificationCodeService.getVerificationCodeByUser(user.getId());
     	
     	String sendTo= verificationCode.getVerificationType().equals(EMAIL)?verificationCode.getEmail():verificationCode.getMobile();
     	

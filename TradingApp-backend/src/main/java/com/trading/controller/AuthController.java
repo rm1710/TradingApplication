@@ -39,7 +39,7 @@ public class AuthController {
 	}
 	
 	public ResponseEntity<AuthResponse> verifySigningOtp(@PathVariable String otp, @RequestParam String id) throws Exception{
-		AuthResponse auth= userService.VerifyOTP(otp,id);
+		AuthResponse auth= userService.verifyOTP(otp,id);
 		return new ResponseEntity<>(auth, HttpStatus.OK);
 	}
 }
