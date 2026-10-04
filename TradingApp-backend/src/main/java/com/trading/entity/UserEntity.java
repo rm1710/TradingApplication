@@ -2,7 +2,7 @@ package com.trading.entity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.trading.enums.UserRole;
-import com.trading.models.TwoFactorAuth;
+import com.trading.models.TwoFactorAuthModel;
 
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -28,7 +28,7 @@ public class UserEntity {
 	
 	
 	@Embedded
-	private TwoFactorAuth twoFactorAuth= new TwoFactorAuth();
+	private TwoFactorAuthModel twoFactorAuth= new TwoFactorAuthModel();
 	
 	
 	private UserRole role=UserRole.ROLE_CUSTOMER;

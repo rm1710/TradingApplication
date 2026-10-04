@@ -3,7 +3,7 @@ package com.trading.models;
 import lombok.Data;
 
 @Data
-public class AuthResponse {
+public class AuthResponseModel {
 	private String jwt;
 	private boolean status;
 	private String message;

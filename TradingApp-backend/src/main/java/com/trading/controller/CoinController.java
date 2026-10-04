@@ -27,7 +27,7 @@ public class CoinController {
 	private ObjectMapper objectMapper;
 	
 	
-	@GetMapping()
+	@GetMapping("/allCoins")
 	ResponseEntity<List<CoinEntity>> getCoinList(@RequestParam("page") int page) throws Exception{
 		List<CoinEntity> coins= coinService.getCoinList(page);
 		return new ResponseEntity<>(coins, HttpStatus.ACCEPTED);

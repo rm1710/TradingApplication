@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import com.trading.entity.TwoFactorOTPEntity;
 import com.trading.entity.UserEntity;
 import com.trading.exceptions.EmailAlreadyExistsException;
-import com.trading.models.AuthResponse;
+import com.trading.models.AuthResponseModel;
 import com.trading.repository.UserRepository;
 import com.trading.security.JwtProvider;
 import com.trading.service.AuthService;
@@ -40,7 +40,7 @@ public class AuthUserServiceImpl implements AuthUserService {
 	private final EmailService emailService;
 
 	@Override
-	public AuthResponse register(UserEntity user) throws Exception {
+	public AuthResponseModel register(UserEntity user) throws Exception {
 
 		UserEntity existingUser = userRepository.findByEmail(user.getEmail());
 
@@ -60,7 +60,7 @@ public class AuthUserServiceImpl implements AuthUserService {
 
 		String jwt = JwtProvider.generateToken(authentication);
 
-		AuthResponse response = new AuthResponse();
+		AuthResponseModel response = new AuthResponseModel();
 		response.setJwt(jwt);
 		response.setStatus(true);
 		response.setMessage("Registration Successful");
@@ -69,7 +69,7 @@ public class AuthUserServiceImpl implements AuthUserService {
 	}
 
 	@Override
-	public AuthResponse signin(UserEntity user) {
+	public AuthResponseModel signin(UserEntity user) {
 
 		Authentication authentication = authService.authenticate(user.getEmail(), user.getPassword());
 
@@ -81,7 +81,7 @@ public class AuthUserServiceImpl implements AuthUserService {
 
 		if (authUser.getTwoFactorAuth().isEnabled()) {
 
-			AuthResponse res = new AuthResponse();
+			AuthResponseModel res = new AuthResponseModel();
 
 			res.setMessage("Two factor auth is enabled");
 			res.setTwoFactorAuthEnabled(true);
@@ -103,7 +103,7 @@ public class AuthUserServiceImpl implements AuthUserService {
 			return res;
 		}
 
-		AuthResponse response = new AuthResponse();
+		AuthResponseModel response = new AuthResponseModel();
 
 		response.setJwt(jwt);
 		response.setStatus(true);
@@ -113,13 +113,13 @@ public class AuthUserServiceImpl implements AuthUserService {
 	}
 
 	@Override
-	public AuthResponse verifyOTP(String otp, String id) throws Exception {
+	public AuthResponseModel verifyOTP(String otp, String id) throws Exception {
 
 		TwoFactorOTPEntity twoFactorOTP = twoFactorOtpService.findById(id);
 
 		if (twoFactorOTP != null && twoFactorOtpService.verifyTwoFactorOtp(twoFactorOTP, otp)) {
 
-			AuthResponse res = new AuthResponse();
+			AuthResponseModel res = new AuthResponseModel();
 
 			res.setMessage("Two factor authentication verified");
 

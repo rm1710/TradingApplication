@@ -1,6 +1,8 @@
 package com.trading.entity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.trading.models.RoiModel;
+
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -112,9 +114,31 @@ public class CoinEntity {
     @JsonProperty("atl_date")
     private Instant atlDate;
 
-    @Column(name = "ROI")
+    @Embedded
+    @AttributeOverrides({
+        @AttributeOverride(
+            name = "times",
+            column = @Column(
+                name = "ROI_TIMES",
+                precision = 30,
+                scale = 10
+            )
+        ),
+        @AttributeOverride(
+            name = "currency",
+            column = @Column(name = "ROI_CURRENCY")
+        ),
+        @AttributeOverride(
+            name = "percentage",
+            column = @Column(
+                name = "ROI_PERCENTAGE",
+                precision = 30,
+                scale = 10
+            )
+        )
+    })
     @JsonProperty("roi")
-    private BigDecimal roi;
+    private RoiModel roi;
 
     @Column(name = "LAST_UPDATED")
     @JsonProperty("last_updated")

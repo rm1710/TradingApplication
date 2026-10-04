@@ -5,7 +5,7 @@ import com.trading.enums.VerificationType;
 import lombok.Data;
 
 @Data
-public class ForgotPasswordTokenRequest {
+public class ForgotPasswordTokenRequestModel {
 	private String sendTo;
 	private VerificationType verificationType;
 }

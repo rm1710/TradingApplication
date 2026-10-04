@@ -5,9 +5,9 @@ import com.trading.entity.UserEntity;
 import com.trading.entity.VerificationCodeEntity;
 import com.trading.enums.VerificationType;
 import com.trading.models.ApiResponseModel;
-import com.trading.models.AuthResponse;
-import com.trading.models.ForgotPasswordTokenRequest;
-import com.trading.models.ResetPasswordRequest;
+import com.trading.models.AuthResponseModel;
+import com.trading.models.ForgotPasswordTokenRequestModel;
+import com.trading.models.ResetPasswordRequestModel;
 import com.trading.service.EmailService;
 import com.trading.service.ForgotPasswordService;
 import com.trading.service.UserService;
@@ -92,9 +92,9 @@ public class UserController {
     
     
     @PostMapping("/reset-password/send-otp")
-    public ResponseEntity<AuthResponse> sendForgotPasswordOtp(
+    public ResponseEntity<AuthResponseModel> sendForgotPasswordOtp(
             @RequestHeader("Authorization") String jwt,
-            @RequestBody ForgotPasswordTokenRequest req) throws Exception{
+            @RequestBody ForgotPasswordTokenRequestModel req) throws Exception{
     	UserEntity user = userService.findUserByEmail(req.getSendTo());
     	String otp= OtpUtils.generateOTP();
     	UUID uuid = UUID.randomUUID();
@@ -112,7 +112,7 @@ public class UserController {
     				token.getOtp());
     	}
     	
-    	AuthResponse response= new AuthResponse();
+    	AuthResponseModel response= new AuthResponseModel();
     	response.setSession(token.getId());
     	response.setMessage("Password reset otp sent successfully");
     	
@@ -123,7 +123,7 @@ public class UserController {
     @PatchMapping("/reset-password/verify-otp")
     public ResponseEntity<ApiResponseModel> resetPassword(
     		@RequestParam String id,
-    		@RequestBody ResetPasswordRequest req,
+    		@RequestBody ResetPasswordRequestModel req,
             @RequestHeader("Authorization") String jwt) throws Exception {
     	
     	ForgotPasswordTokenEntity forgotPasswordToken= forgotPasswordService.findById(id);

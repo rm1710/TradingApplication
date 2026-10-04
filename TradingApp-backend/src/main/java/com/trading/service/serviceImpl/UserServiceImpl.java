@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 import com.trading.entity.UserEntity;
 import com.trading.enums.VerificationType;
-import com.trading.models.TwoFactorAuth;
+import com.trading.models.TwoFactorAuthModel;
 import com.trading.repository.UserRepository;
 import com.trading.security.JwtProvider;
 import com.trading.service.UserService;
@@ -62,7 +62,7 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public UserEntity enableTwoFactorAuthentication(VerificationType verificationType, String sendTo, UserEntity user) {
 
-		TwoFactorAuth twoFactorAuth = new TwoFactorAuth();
+		TwoFactorAuthModel twoFactorAuth = new TwoFactorAuthModel();
 
 		twoFactorAuth.setEnabled(true);
 

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.trading.entity.UserEntity;
-import com.trading.models.AuthResponse;
+import com.trading.models.AuthResponseModel;
 import com.trading.service.AuthUserService;
 
 @RestController
@@ -26,20 +26,20 @@ public class AuthController {
 	}
 
 	@PostMapping("/signup")
-	public ResponseEntity<AuthResponse> register(@RequestBody UserEntity user) throws Exception {
-		AuthResponse auth = userService.register(user);
+	public ResponseEntity<AuthResponseModel> register(@RequestBody UserEntity user) throws Exception {
+		AuthResponseModel auth = userService.register(user);
 		return new ResponseEntity<>(auth, HttpStatus.CREATED);
 	}
 	
 	@PostMapping("/signin")
-	public ResponseEntity<AuthResponse> login(@RequestBody UserEntity user) throws Exception{
-		AuthResponse auth= userService.signin(user);
+	public ResponseEntity<AuthResponseModel> login(@RequestBody UserEntity user) throws Exception{
+		AuthResponseModel auth= userService.signin(user);
 		return new ResponseEntity<>(auth,HttpStatus.ACCEPTED);
 
 	}
 	
-	public ResponseEntity<AuthResponse> verifySigningOtp(@PathVariable String otp, @RequestParam String id) throws Exception{
-		AuthResponse auth= userService.verifyOTP(otp,id);
+	public ResponseEntity<AuthResponseModel> verifySigningOtp(@PathVariable String otp, @RequestParam String id) throws Exception{
+		AuthResponseModel auth= userService.verifyOTP(otp,id);
 		return new ResponseEntity<>(auth, HttpStatus.OK);
 	}
 }

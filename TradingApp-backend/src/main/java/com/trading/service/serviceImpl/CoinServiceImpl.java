@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trading.entity.CoinEntity;
+import com.trading.models.RoiModel;
 import com.trading.repository.CoinRepository;
 import com.trading.service.CoinService;
 
@@ -30,7 +31,7 @@ public class CoinServiceImpl implements CoinService {
 
 	@Autowired
 	private final CoinRepository coinRepository;
-	
+
 	@Autowired
 	private final ObjectMapper objectMapper;
 
@@ -212,12 +213,25 @@ public class CoinServiceImpl implements CoinService {
 
 			if (roi != null && !roi.isNull()) {
 
+				RoiModel roiModel = new RoiModel();
+
+				JsonNode times = roi.get("times");
+				JsonNode currency = roi.get("currency");
 				JsonNode percentage = roi.get("percentage");
 
-				if (percentage != null && !percentage.isNull()) {
-
-					coin.setRoi(percentage.decimalValue());
+				if (times != null && !times.isNull()) {
+					roiModel.setTimes(times.decimalValue());
 				}
+
+				if (currency != null && !currency.isNull()) {
+					roiModel.setCurrency(currency.asText());
+				}
+
+				if (percentage != null && !percentage.isNull()) {
+					roiModel.setPercentage(percentage.decimalValue());
+				}
+
+				coin.setRoi(roiModel);
 			}
 
 			JsonNode lastUpdated = jsonNode.get("last_updated");
