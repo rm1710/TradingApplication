@@ -2,6 +2,7 @@ package com.trading.config;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -22,8 +23,11 @@ import com.trading.security.CustomUserDetailsService;
 
 @Configuration
 public class SecurityConfig {
-
+	
+	@Autowired
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    
+    @Autowired
     private final CustomUserDetailsService customUserDetailsService;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
