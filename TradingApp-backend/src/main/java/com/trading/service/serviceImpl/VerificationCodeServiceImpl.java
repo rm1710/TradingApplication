@@ -12,7 +12,7 @@ import com.trading.repository.VerificationCodeRepository;
 import com.trading.utils.OtpUtils;
 
 @Service
-public class VerificationCodeService {
+public class VerificationCodeServiceImpl {
 	
 	@Autowired
 	private VerificationCodeRepository verificationCodeRepository;

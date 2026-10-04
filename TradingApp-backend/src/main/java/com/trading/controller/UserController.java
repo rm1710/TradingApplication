@@ -11,7 +11,7 @@ import com.trading.models.ResetPasswordRequest;
 import com.trading.service.EmailService;
 import com.trading.service.ForgotPasswordService;
 import com.trading.service.UserService;
-import com.trading.service.serviceImpl.VerificationCodeService;
+import com.trading.service.VerificationCodeService;
 import com.trading.utils.OtpUtils;
 
 import lombok.RequiredArgsConstructor;
