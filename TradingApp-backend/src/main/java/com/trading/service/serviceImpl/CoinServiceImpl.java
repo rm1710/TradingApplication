@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -27,8 +28,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CoinServiceImpl implements CoinService {
 
+	@Autowired
 	private final CoinRepository coinRepository;
-
+	
+	@Autowired
 	private final ObjectMapper objectMapper;
 
 	@Value("${spring.coin-api.coin-gecko.base-url}")
@@ -42,10 +45,6 @@ public class CoinServiceImpl implements CoinService {
 
 	@Value("${spring.coin-api.coin-gecko.per-page}")
 	private int perPage;
-
-	// =========================================================
-	// GET COIN LIST
-	// =========================================================
 
 	@Override
 	public List<CoinEntity> getCoinList(int page) throws Exception {
@@ -77,10 +76,6 @@ public class CoinServiceImpl implements CoinService {
 		}
 	}
 
-	// =========================================================
-	// GET MARKET CHART
-	// =========================================================
-
 	@Override
 	public String getMarketChart(String coinId, int days) {
 
@@ -109,10 +104,6 @@ public class CoinServiceImpl implements CoinService {
 		}
 	}
 
-	// =========================================================
-	// GET COIN DETAILS
-	// =========================================================
-
 	@Override
 	public String getCoinDetails(String coinId) throws Exception {
 
@@ -132,10 +123,6 @@ public class CoinServiceImpl implements CoinService {
 
 			JsonNode jsonNode = objectMapper.readTree(response.getBody());
 
-			// =================================================
-			// BASIC DETAILS
-			// =================================================
-
 			CoinEntity coin = new CoinEntity();
 
 			coin.setId(jsonNode.get("id").asText());
@@ -145,10 +132,6 @@ public class CoinServiceImpl implements CoinService {
 			coin.setSymbol(jsonNode.get("symbol").asText());
 
 			coin.setImage(jsonNode.get("image").get("large").asText());
-
-			// =================================================
-			// MARKET DATA
-			// =================================================
 
 			JsonNode marketData = jsonNode.get("market_data");
 
@@ -178,18 +161,10 @@ public class CoinServiceImpl implements CoinService {
 
 			coin.setTotalSupply(marketData.get("total_supply").decimalValue());
 
-			// =================================================
-			// MAX SUPPLY
-			// =================================================
-
 			if (marketData.get("max_supply") != null && !marketData.get("max_supply").isNull()) {
 
 				coin.setMaxSupply(marketData.get("max_supply").decimalValue());
 			}
-
-			// =================================================
-			// ATH
-			// =================================================
 
 			JsonNode ath = marketData.get("ath");
 
@@ -212,10 +187,6 @@ public class CoinServiceImpl implements CoinService {
 				coin.setAthDate(Instant.parse(athDate.get("inr").asText()));
 			}
 
-			// =================================================
-			// ATL
-			// =================================================
-
 			JsonNode atl = marketData.get("atl");
 
 			JsonNode atlChangePercentage = marketData.get("atl_change_percentage");
@@ -237,10 +208,6 @@ public class CoinServiceImpl implements CoinService {
 				coin.setAtlDate(Instant.parse(atlDate.get("inr").asText()));
 			}
 
-			// =================================================
-			// ROI
-			// =================================================
-
 			JsonNode roi = jsonNode.get("roi");
 
 			if (roi != null && !roi.isNull()) {
@@ -253,20 +220,12 @@ public class CoinServiceImpl implements CoinService {
 				}
 			}
 
-			// =================================================
-			// LAST UPDATED
-			// =================================================
-
 			JsonNode lastUpdated = jsonNode.get("last_updated");
 
 			if (lastUpdated != null && !lastUpdated.isNull()) {
 
 				coin.setLastUpdated(Instant.parse(lastUpdated.asText()));
 			}
-
-			// =================================================
-			// SAVE COIN
-			// =================================================
 
 			coinRepository.save(coin);
 
@@ -280,10 +239,6 @@ public class CoinServiceImpl implements CoinService {
 		}
 	}
 
-	// =========================================================
-	// FIND COIN BY ID
-	// =========================================================
-
 	@Override
 	public CoinEntity findById(String coinId) throws Exception {
 
@@ -295,10 +250,6 @@ public class CoinServiceImpl implements CoinService {
 
 		return optionalCoin.get();
 	}
-
-	// =========================================================
-	// SEARCH COIN
-	// =========================================================
 
 	@Override
 	public String searchCoin(String keyword) {
@@ -327,10 +278,6 @@ public class CoinServiceImpl implements CoinService {
 		}
 	}
 
-	// =========================================================
-	// GET TOP 50 COINS
-	// =========================================================
-
 	@Override
 	public String getTop50CoinsByMarketCapRank() {
 
@@ -358,10 +305,6 @@ public class CoinServiceImpl implements CoinService {
 			throw e;
 		}
 	}
-
-	// =========================================================
-	// GET TRENDING COINS
-	// =========================================================
 
 	@Override
 	public String getTradingCoins() {

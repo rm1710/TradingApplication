@@ -1,5 +1,6 @@
 package com.trading.service.serviceImpl;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,15 +22,20 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class AuthUserServiceImpl implements AuthUserService {
-
+	
+	@Autowired
 	private final UserRepository userRepository;
-
+	
+	@Autowired
 	private final PasswordEncoder passwordEncoder;
-
+	
+	@Autowired
 	private final AuthService authService;
-
+	
+	@Autowired
 	private final TwoFactorOtpService twoFactorOtpService;
-
+	
+	@Autowired
 	private final EmailService emailService;
 
 	@Override

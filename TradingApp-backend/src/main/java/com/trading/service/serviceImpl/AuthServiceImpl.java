@@ -2,6 +2,7 @@ package com.trading.service.serviceImpl;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
+	@Autowired
 	private final AuthenticationManager authenticationManager;
 
 	@Override
