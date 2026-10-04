@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.trading.entity.TwoFactorOTPEntity;
 import com.trading.entity.UserEntity;
+import com.trading.exceptions.EmailAlreadyExistsException;
 import com.trading.models.AuthResponse;
 import com.trading.repository.UserRepository;
 import com.trading.security.JwtProvider;
@@ -44,7 +45,7 @@ public class AuthUserServiceImpl implements AuthUserService {
 		UserEntity existingUser = userRepository.findByEmail(user.getEmail());
 
 		if (existingUser != null) {
-			throw new Exception("Email already exists");
+		    throw new EmailAlreadyExistsException("Email already exists");
 		}
 
 		String rawPassword = user.getPassword();
