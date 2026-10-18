@@ -4,10 +4,10 @@ import com.trading.entity.ForgotPasswordTokenEntity;
 import com.trading.entity.UserEntity;
 import com.trading.entity.VerificationCodeEntity;
 import com.trading.enums.VerificationType;
-import com.trading.models.ApiResponseModel;
-import com.trading.models.AuthResponseModel;
-import com.trading.models.ForgotPasswordTokenRequestModel;
-import com.trading.models.ResetPasswordRequestModel;
+import com.trading.models.request.ForgotPasswordTokenRequestModel;
+import com.trading.models.request.ResetPasswordRequestModel;
+import com.trading.models.response.ApiResponseModel;
+import com.trading.models.response.AuthResponseModel;
 import com.trading.service.EmailService;
 import com.trading.service.ForgotPasswordService;
 import com.trading.service.UserService;
@@ -17,6 +17,8 @@ import com.trading.utils.OtpUtils;
 import lombok.RequiredArgsConstructor;
 
 import static com.trading.enums.VerificationType.EMAIL;
+import static org.springframework.http.HttpStatus.ACCEPTED;
+import static org.springframework.http.HttpStatus.OK;
 
 import java.util.UUID;
 
@@ -64,7 +66,7 @@ public class UserController {
         if(verificationType.equals(EMAIL)) {
         	emailService.sendVerificationOtpEmail(user.getEmail(), verificationCode.getOtp());
         }
-        return new ResponseEntity<>("OTP sent successfully",HttpStatus.OK);
+        return new ResponseEntity<>("OTP sent successfully",OK);
     }
 
     @PatchMapping("/enable-two-factor/verify-otp/{otp}")
@@ -84,7 +86,7 @@ public class UserController {
     		
     		verificationCodeService.deleteVerificationCodeById(verificationCode);
     		
-    		return new ResponseEntity<>(updatedUser,HttpStatus.OK);
+    		return new ResponseEntity<>(updatedUser,OK);
     	}
     	
     	throw new Exception("wrong otp inserted");
@@ -117,7 +119,7 @@ public class UserController {
     	response.setMessage("Password reset otp sent successfully");
     	
     	
-        return new ResponseEntity<>(response,HttpStatus.OK);
+        return new ResponseEntity<>(response,OK);
     }
     
     @PatchMapping("/reset-password/verify-otp")
@@ -134,7 +136,7 @@ public class UserController {
     		userService.updatePassword(forgotPasswordToken.getUser(), req.getPassword());
     		ApiResponseModel res= new ApiResponseModel();
     		res.setMessage("password update successfully");
-    		return new ResponseEntity<>(res,HttpStatus.ACCEPTED);
+    		return new ResponseEntity<>(res,ACCEPTED);
     	}
     	throw new Exception("wrong otp");
     } 

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import com.trading.entity.TwoFactorOTPEntity;
 import com.trading.entity.UserEntity;
 import com.trading.exceptions.EmailAlreadyExistsException;
-import com.trading.models.AuthResponseModel;
+import com.trading.models.response.AuthResponseModel;
 import com.trading.repository.UserRepository;
 import com.trading.security.JwtProvider;
 import com.trading.service.AuthService;

@@ -15,5 +15,5 @@ public interface WalletService {
 	
 	WalletEntity WalletToWalletTransfer(UserEntity sender, WalletEntity receiverWallet,Long amount) throws Exception;
 	
-	WalletEntity payOrderPayment(OrderEntity order, UserEntity user);
+	WalletEntity payOrderPayment(OrderEntity order, UserEntity user) throws Exception;
 }

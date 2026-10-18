@@ -1,4 +1,4 @@
-package com.trading.models;
+package com.trading.models.request;
 
 import com.trading.enums.VerificationType;
 

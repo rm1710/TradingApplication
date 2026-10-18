@@ -1,5 +1,7 @@
 package com.trading.controller;
 
+import static org.springframework.http.HttpStatus.ACCEPTED;
+
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +32,7 @@ public class CoinController {
 	@GetMapping("/allCoins")
 	ResponseEntity<List<CoinEntity>> getCoinList(@RequestParam("page") int page) throws Exception{
 		List<CoinEntity> coins= coinService.getCoinList(page);
-		return new ResponseEntity<>(coins, HttpStatus.ACCEPTED);
+		return new ResponseEntity<>(coins, ACCEPTED);
 	}
 	
 	
@@ -39,7 +41,7 @@ public class CoinController {
 		String res= coinService.getMarketChart(coinId,days);
 		JsonNode jsonNode= objectMapper.readTree(res);
 		
-		return new ResponseEntity<>(jsonNode, HttpStatus.ACCEPTED);
+		return new ResponseEntity<>(jsonNode, ACCEPTED);
 	}
 	
 	

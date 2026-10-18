@@ -5,7 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.trading.models.ApiResponseModel;
+import com.trading.models.response.ApiResponseModel;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {

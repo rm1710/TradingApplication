@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import com.trading.entity.OrderEntity;
 import com.trading.entity.UserEntity;
 import com.trading.entity.WalletEntity;
-import com.trading.enums.OrderType;
 import com.trading.repository.WalletRepository;
 import com.trading.service.WalletService;
 
@@ -66,18 +65,27 @@ public class WalletServiceImpl implements WalletService {
 	}
 
 	@Override
-	public WalletEntity payOrderPayment(OrderEntity order, UserEntity user) {
+	public WalletEntity payOrderPayment(OrderEntity order, UserEntity user) throws Exception{
 		WalletEntity wallet= getUserWallet(user);
 		
 		if(order.getOrderType().equals(BUY)) {
 			BigDecimal newBalance= wallet. getBalance().subtract(order.getPrice());
 			
 			if(newBalance.compareTo(order.getPrice())<0) {
-				throw new Exception("Insu")
+				throw new Exception("Insufficient fund for this transaction");
 			}
+			
+			wallet.setBalance(newBalance);
 		}
 		
-		return null;
+		else {
+			BigDecimal newBalance= wallet.getBalance().add(order.getPrice());
+			wallet.setBalance(newBalance);
+		}
+		
+		walletRepository.save(wallet);
+		
+		return wallet;
 	}
 
 }

@@ -1,7 +1,7 @@
 package com.trading.service;
 
 import com.trading.entity.UserEntity;
-import com.trading.models.AuthResponseModel;
+import com.trading.models.response.AuthResponseModel;
 
 public interface AuthUserService {
 
