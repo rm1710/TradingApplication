@@ -1,6 +1,8 @@
 package com.trading.entity;
 
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Entity;
@@ -25,9 +27,9 @@ public class OrderItemEntity {
 	@ManyToOne
 	private CoinEntity coin;
 	
-	private double buyPrice;
+	private BigDecimal buyPrice;
 	
-	private double sellPrice;
+	private BigDecimal sellPrice;
 	
 	@JsonIgnore
 	@OneToOne

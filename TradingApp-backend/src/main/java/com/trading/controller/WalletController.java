@@ -31,6 +31,9 @@ public class WalletController {
 	@Autowired
 	private UserService userService;
 	
+	@Autowired
+	private OrderService orderService;
+	
 	
 	@GetMapping("/api/wallet")
 	public ResponseEntity<WalletEntity> getUserWallet(@RequestHeader("Authorization") String jwt) throws Exception{
@@ -46,7 +49,7 @@ public class WalletController {
 	public ResponseEntity<WalletEntity> walletToWalletTransfer(@RequestHeader("Authorization") String jwt, @PathVariable long walletId, @RequestBody WalletTransactionEntity walletTransactionReq ) throws Exception{
 		UserEntity user= userService.findUserProfileByJwt(jwt);
 		
-		OrderEntity order= OrderService.getOrderById(orderId);
+		OrderEntity order= orderService.getOrderById(orderId);
 		
 		
 //		WalletEntity receiverWallet= walletService.findWalletById(walletId);
