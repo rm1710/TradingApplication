@@ -4,6 +4,7 @@ import static com.trading.enums.OrderStatus.PENDING;
 import static com.trading.enums.OrderStatus.SUCCESS;
 import static com.trading.enums.OrderType.BUY;
 import static com.trading.enums.OrderType.SELL;
+import static java.math.BigDecimal.ZERO;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -76,12 +77,12 @@ public class OrderServiceImpl implements OrderService{
 	
 	@Transactional
 	@Override
-	public OrderEntity buyAssest(CoinEntity coin, double quantity, UserEntity user ) throws Exception {
+	public OrderEntity buyAsset(CoinEntity coin, double quantity, UserEntity user ) throws Exception {
 		if(quantity<=0) {
 			throw new Exception("qauntity should be > 0");
 		}
 		BigDecimal buyPrice= coin.getCurrentPrice();
-		OrderItemEntity orderItem= createOrderItem(coin, quantity, buyPrice,0);
+		OrderItemEntity orderItem= createOrderItem(coin, quantity, buyPrice,ZERO);
 		OrderEntity order= createOrder(user, orderItem, BUY);
 		orderItem.setOrder(order);
 		
@@ -95,7 +96,7 @@ public class OrderServiceImpl implements OrderService{
 	
 	@Transactional
 	@Override
-	public OrderEntity sellAssest(CoinEntity coin, double quantity, UserEntity user ) throws Exception {
+	public OrderEntity sellAsset(CoinEntity coin, double quantity, UserEntity user ) throws Exception {
 		if(quantity<=0) {
 			throw new Exception("qauntity should be > 0");
 		}
@@ -107,16 +108,32 @@ public class OrderServiceImpl implements OrderService{
 		OrderEntity order= createOrder(user, orderItem, SELL);
 		orderItem.setOrder(order);
 		
-		walletService.payOrderPayment(order, user);
+		if(assetToSell.getQuantity()>=quantity) {
+			order.setStatus(SUCCESS);
+			order.setOrderType(SELL);
+			OrderEntity savedOrder= orderRepository.save(order);
+			walletService.payOrderPayment(order, user);
+			Asset updateAsset= assetService.updateAssest(assetToSell.getId(),-quantity);
+			if(updatedAsset.getQuantity()*coin.getCurrentPrice()<=1) {
+				assetService.deleteAsset(updateAsset.getId);
+			}
+			return savedOrder;
+		}
 		
-		order.setStatus(SUCCESS);
-		order.setOrderType(BUY);
-		return orderRepository.save(order);
+		throw new Exception("Insufficient quantity to sell");
 	}
 	
+	@Transactional
 	@Override
 	public OrderEntity processOrder(CoinEntity coin, double quantity, OrderType orderType, UserEntity user) {
-		return null;
+		if(orderType== BUY) {
+			return buyAsset(coin,quantity,user);
+		}
+		
+		else if(orderType.equals(SELL)) {
+			return sellAsset(coin, quantity, user);
+		}
+		throw new Exception("Invalid order type");
 	}
 
 }
