@@ -1,6 +1,8 @@
 package com.trading.entity;
 
 
+import static jakarta.persistence.GenerationType.AUTO;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -24,7 +26,7 @@ import lombok.Data;
 @Data
 public class OrderEntity {
 	@Id
-	@GeneratedValue(strategy=GenerationType.AUTO)
+	@GeneratedValue(strategy=AUTO)
 	private Long id;
 	
 	@ManyToOne

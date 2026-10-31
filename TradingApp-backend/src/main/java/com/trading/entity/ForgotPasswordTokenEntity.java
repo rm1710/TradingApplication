@@ -1,5 +1,7 @@
 package com.trading.entity;
 
+import static jakarta.persistence.GenerationType.AUTO;
+
 import com.trading.enums.VerificationType;
 
 import jakarta.persistence.Entity;
@@ -15,7 +17,7 @@ import lombok.Data;
 @Table(name = "TA_FORGOT_PASSWORD")
 public class ForgotPasswordTokenEntity {
 	@Id
-	@GeneratedValue(strategy= GenerationType.AUTO)
+	@GeneratedValue(strategy= AUTO)
 	private String id;
 	
 	@OneToOne

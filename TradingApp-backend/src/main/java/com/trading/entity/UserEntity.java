@@ -1,5 +1,7 @@
 package com.trading.entity;
 
+import static jakarta.persistence.GenerationType.AUTO;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.trading.enums.UserRole;
 import com.trading.models.TwoFactorAuthModel;
@@ -17,7 +19,7 @@ import lombok.Data;
 @Table(name="TA_USERS")
 public class UserEntity {
 	@Id
-	@GeneratedValue(strategy= GenerationType.AUTO)
+	@GeneratedValue(strategy= AUTO)
 	private Long id;
 	
 	private String fullName;

@@ -18,10 +18,10 @@ public interface OrderService {
 	
 	OrderItemEntity createOrderItem(CoinEntity coin, double quantity, BigDecimal buyPrice, BigDecimal sellPrice);
 	
-	OrderEntity buyAssest(CoinEntity coin, double quantity, UserEntity user ) throws Exception;
+	OrderEntity buyAsset(CoinEntity coin, double quantity, UserEntity user ) throws Exception;
 	
-	OrderEntity sellAssest(CoinEntity coin, double quantity, UserEntity user ) throws Exception;
+	OrderEntity sellAsset(CoinEntity coin, double quantity, UserEntity user ) throws Exception;
 	
-	OrderEntity processOrder(CoinEntity coin, double quantity, OrderType orderType, UserEntity user);
+	OrderEntity processOrder(CoinEntity coin, double quantity, OrderType orderType, UserEntity user) throws Exception;
 	
 }

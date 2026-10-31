@@ -1,3 +1,4 @@
+
 package com.trading.service.serviceImpl;
 
 import static com.trading.enums.OrderStatus.PENDING;
@@ -9,131 +10,179 @@ import static java.math.BigDecimal.ZERO;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.trading.entity.AssetEntity;
 import com.trading.entity.CoinEntity;
 import com.trading.entity.OrderEntity;
 import com.trading.entity.OrderItemEntity;
 import com.trading.entity.UserEntity;
-import com.trading.enums.OrderStatus;
 import com.trading.enums.OrderType;
 import com.trading.repository.OrderItemRepository;
 import com.trading.repository.OrderRepository;
+import com.trading.service.AssetService;
 import com.trading.service.OrderService;
 import com.trading.service.WalletService;
 
-import jakarta.transaction.Transactional;
+@Service
+public class OrderServiceImpl implements OrderService {
 
-public class OrderServiceImpl implements OrderService{
-	
-	@Autowired
-	private OrderRepository orderRepository;
-	
-	@Autowired
-	private OrderItemRepository orderItemRepository;
-	
-	@Autowired
-	private WalletService walletService;
-	
+	private final OrderRepository orderRepository;
+	private final OrderItemRepository orderItemRepository;
+	private final WalletService walletService;
+	private final AssetService assetService;
+
+	public OrderServiceImpl(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
+			WalletService walletService, AssetService assetService) {
+
+		this.orderRepository = orderRepository;
+		this.orderItemRepository = orderItemRepository;
+		this.walletService = walletService;
+		this.assetService = assetService;
+	}
 
 	@Override
 	public OrderEntity createOrder(UserEntity user, OrderItemEntity orderItem, OrderType orderType) {
-		BigDecimal price = orderItem.getCoin()
-	            .getCurrentPrice()
-	            .multiply(BigDecimal.valueOf(orderItem.getQuantity()));
-		
-		OrderEntity order= new OrderEntity();
-		
+
+		BigDecimal price = orderItem.getCoin().getCurrentPrice().multiply(BigDecimal.valueOf(orderItem.getQuantity()));
+
+		OrderEntity order = new OrderEntity();
+
 		order.setUser(user);
 		order.setOrderItem(orderItem);
 		order.setOrderType(orderType);
 		order.setPrice(price);
 		order.setTimeStamp(LocalDateTime.now());
 		order.setStatus(PENDING);
+
 		return orderRepository.save(order);
 	}
 
 	@Override
 	public OrderEntity getOrderById(Long orderId) throws Exception {
-		
-		return orderRepository.findById(orderId).orElseThrow(()->new Exception("order not found"));
+
+		return orderRepository.findById(orderId).orElseThrow(() -> new Exception("Order not found"));
 	}
 
 	@Override
 	public List<OrderEntity> getAllOrdersOfUser(Long userId, OrderType orderType, String assetSymbol) {
+
 		return orderRepository.findByUserId(userId);
 	}
 
 	@Override
-	public OrderItemEntity createOrderItem(CoinEntity coin, double quantity, BigDecimal buyPrice, BigDecimal sellPrice) {
+	public OrderItemEntity createOrderItem(CoinEntity coin, double quantity, BigDecimal buyPrice,
+			BigDecimal sellPrice) {
+
 		OrderItemEntity orderItem = new OrderItemEntity();
+
 		orderItem.setCoin(coin);
 		orderItem.setQuantity(quantity);
 		orderItem.setBuyPrice(buyPrice);
 		orderItem.setSellPrice(sellPrice);
+
 		return orderItemRepository.save(orderItem);
 	}
-	
-	@Transactional
+
+	@Transactional(rollbackFor = Exception.class)
 	@Override
-	public OrderEntity buyAsset(CoinEntity coin, double quantity, UserEntity user ) throws Exception {
-		if(quantity<=0) {
-			throw new Exception("qauntity should be > 0");
-		}
-		BigDecimal buyPrice= coin.getCurrentPrice();
-		OrderItemEntity orderItem= createOrderItem(coin, quantity, buyPrice,ZERO);
-		OrderEntity order= createOrder(user, orderItem, BUY);
+	public OrderEntity buyAsset(CoinEntity coin, double quantity, UserEntity user) throws Exception {
+
+		validateQuantity(quantity);
+
+		Objects.requireNonNull(coin, "Coin must not be null");
+		Objects.requireNonNull(user, "User must not be null");
+
+		BigDecimal buyPrice = coin.getCurrentPrice();
+
+		OrderItemEntity orderItem = createOrderItem(coin, quantity, buyPrice, ZERO);
+
+		OrderEntity order = createOrder(user, orderItem, BUY);
+
 		orderItem.setOrder(order);
-		
+		orderItemRepository.save(orderItem);
+
 		walletService.payOrderPayment(order, user);
-		
+
+		AssetEntity existingAsset = assetService.findAssetByUserIdAndCoinId(user.getId(), coin.getId());
+
+		if (existingAsset == null) {
+			assetService.createAsset(user, coin, quantity);
+		} else {
+			assetService.updateAsset(existingAsset.getId(), quantity);
+		}
+
 		order.setStatus(SUCCESS);
-		order.setOrderType(BUY);
+
 		return orderRepository.save(order);
 	}
-	
-	
-	@Transactional
+
+	@Transactional(rollbackFor = Exception.class)
 	@Override
-	public OrderEntity sellAsset(CoinEntity coin, double quantity, UserEntity user ) throws Exception {
-		if(quantity<=0) {
-			throw new Exception("qauntity should be > 0");
+	public OrderEntity sellAsset(CoinEntity coin, double quantity, UserEntity user) throws Exception {
+
+		validateQuantity(quantity);
+
+		Objects.requireNonNull(coin, "Coin must not be null");
+		Objects.requireNonNull(user, "User must not be null");
+
+		AssetEntity asset = assetService.findAssetByUserIdAndCoinId(user.getId(), coin.getId());
+
+		if (asset == null) {
+			throw new Exception("Asset not found");
 		}
-		BigDecimal sellPrice= coin.getCurrentPrice();
-		
-		BigDecimal buyPrice= assestToSell.getPrice();
-		
-		OrderItemEntity orderItem= createOrderItem(coin, quantity,buyPrice ,sellPrice);
-		OrderEntity order= createOrder(user, orderItem, SELL);
+
+		if (asset.getQuantity() < quantity) {
+			throw new Exception("Insufficient quantity to sell");
+		}
+
+		BigDecimal buyPrice = asset.getBuyPrice();
+		BigDecimal sellPrice = coin.getCurrentPrice();
+
+		OrderItemEntity orderItem = createOrderItem(coin, quantity, buyPrice, sellPrice);
+
+		OrderEntity order = createOrder(user, orderItem, SELL);
+
 		orderItem.setOrder(order);
-		
-		if(assetToSell.getQuantity()>=quantity) {
-			order.setStatus(SUCCESS);
-			order.setOrderType(SELL);
-			OrderEntity savedOrder= orderRepository.save(order);
-			walletService.payOrderPayment(order, user);
-			Asset updateAsset= assetService.updateAssest(assetToSell.getId(),-quantity);
-			if(updatedAsset.getQuantity()*coin.getCurrentPrice()<=1) {
-				assetService.deleteAsset(updateAsset.getId);
-			}
-			return savedOrder;
+		orderItemRepository.save(orderItem);
+
+		walletService.payOrderPayment(order, user);
+
+		AssetEntity updatedAsset = assetService.updateAsset(asset.getId(), -quantity);
+
+		if (updatedAsset.getQuantity() <= 0) {
+			assetService.deleteAsset(updatedAsset.getId());
 		}
-		
-		throw new Exception("Insufficient quantity to sell");
-	}
-	
-	@Transactional
-	@Override
-	public OrderEntity processOrder(CoinEntity coin, double quantity, OrderType orderType, UserEntity user) {
-		if(orderType== BUY) {
-			return buyAsset(coin,quantity,user);
-		}
-		
-		else if(orderType.equals(SELL)) {
-			return sellAsset(coin, quantity, user);
-		}
-		throw new Exception("Invalid order type");
+
+		order.setStatus(SUCCESS);
+
+		return orderRepository.save(order);
 	}
 
+	@Transactional(rollbackFor = Exception.class)
+	@Override
+	public OrderEntity processOrder(CoinEntity coin, double quantity, OrderType orderType, UserEntity user)
+			throws Exception {
+
+		Objects.requireNonNull(orderType, "Order type must not be null");
+
+		if (orderType == BUY) {
+			return buyAsset(coin, quantity, user);
+		}
+
+		if (orderType == SELL) {
+			return sellAsset(coin, quantity, user);
+		}
+
+		throw new IllegalArgumentException("Invalid order type");
+	}
+
+	private void validateQuantity(double quantity) {
+		if (!Double.isFinite(quantity) || quantity <= 0) {
+			throw new IllegalArgumentException("Quantity must be greater than zero");
+		}
+	}
 }

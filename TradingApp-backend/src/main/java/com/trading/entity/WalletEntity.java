@@ -1,5 +1,7 @@
 package com.trading.entity;
 
+import static jakarta.persistence.GenerationType.AUTO;
+
 import java.math.BigDecimal;
 
 import jakarta.persistence.Entity;
@@ -16,7 +18,7 @@ import lombok.Data;
 public class WalletEntity {
 	
 	@Id
-	@GeneratedValue(strategy= GenerationType.AUTO)
+	@GeneratedValue(strategy= AUTO)
 	private Long id;
 	
 	
