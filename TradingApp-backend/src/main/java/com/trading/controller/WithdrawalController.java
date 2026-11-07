@@ -1,14 +1,8 @@
 package com.trading.controller;
 
-import static com.trading.enums.WalletTransactionType.WITHDRAWAL;
-import static org.springframework.http.HttpStatus.OK;
-
 import java.util.List;
 
-import org.apache.catalina.User;
-import org.apache.catalina.connector.Response;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,6 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+
+import static org.springframework.http.HttpStatus.OK;
 
 import com.trading.entity.UserEntity;
 import com.trading.entity.WalletEntity;
@@ -74,7 +70,7 @@ public class WithdrawalController {
 	
 	@GetMapping("/api/admin/withdrawal")
 	public ResponseEntity<List<WithdrawalEntity>> getAllWithdrawalRequest(@RequestHeader("Authorization") String jwt) throws Exception{
-		UserEntity user= userService.findUserProfileByJwt(jwt);
+		this.userService.findUserProfileByJwt(jwt);
 		List<WithdrawalEntity> withdrawal= withdrawalService.getAllWithdrawalRequest();
 		return new ResponseEntity<>(withdrawal, OK);
 	}
