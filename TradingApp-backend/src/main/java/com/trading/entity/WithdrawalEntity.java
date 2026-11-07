@@ -15,7 +15,7 @@ import lombok.Data;
 
 @Data
 @Entity
-@Table(name="TA_WITHDRAWAL_ENTITY")
+@Table(name="TA_WITHDRAWAL")
 public class WithdrawalEntity {
 	@Id
 	@GeneratedValue(strategy= AUTO)
