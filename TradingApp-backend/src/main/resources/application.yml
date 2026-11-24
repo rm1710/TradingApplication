@@ -1,29 +1,40 @@
 spring:
   application:
-      name: TradingApp
+    name: TradingApp
 
   datasource:
-   url:  ${DB_URL}
-   username: ${DB_USERNAME}
-   password: ${DB_PASSWORD}
-   driver-class-name: org.postgresql.Driver
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
 
   jpa:
-   hibernate:
-     ddl-auto: update
-   show-sql: true
-   properties:
-     hibernate:
-       format_sql: true
-   database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
 
   coin-api:
-   coin-gecko:
-    base-url: ${COINGECKO_BASE_URL}
-    api-key: ${COINGECKO_API_KEY}
-    vs-currency: inr
-    per-page: 50
+    coin-gecko:
+      base-url: ${COINGECKO_BASE_URL}
+      api-key: ${COINGECKO_API_KEY}
+      vs-currency: inr
+      per-page: 50
+
+  stripe:
+    api:
+      key: ${STRIPE_SECRET_KEY}
+
+  razorpay:
+    api:
+      key: ${RAZORPAY_API_KEY}
+      secret: ${RAZORPAY_API_SECRET}
+
+  app:
+    frontend-url: ${FRONTEND_URL}
 
 server:
   port: 8000
-  

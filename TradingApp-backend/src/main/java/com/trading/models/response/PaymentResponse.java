@@ -1,5 +1,9 @@
 package com.trading.models.response;
 
-public class PaymentResponse {
+import lombok.Data;
 
+@Data
+public class PaymentResponse {
+	private String payment_url;
+	
 }

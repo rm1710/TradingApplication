@@ -31,7 +31,9 @@ public class WalletTransactionEntity {
 	
 	private String transferId;
 	
-	private Long amount;
+    private String purpose;
+
+    private Long amount;
 	
 	
 }
