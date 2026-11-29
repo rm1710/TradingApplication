@@ -1,3 +1,11 @@
+server:
+  port: 8000
+  
+logging:
+  level:
+   org.springframework.security: TRACE
+
+
 spring:
   application:
     name: TradingApp
@@ -45,9 +53,3 @@ spring:
   app:
     frontend-url: ${FRONTEND_URL}
 
-server:
-  port: 8000
-  
-logging:
-  level:
-   org.springframework.security: TRACE
