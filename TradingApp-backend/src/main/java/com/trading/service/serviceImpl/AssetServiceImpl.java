@@ -3,6 +3,7 @@ package com.trading.service.serviceImpl;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 import com.trading.entity.AssetEntity;
 import com.trading.entity.CoinEntity;
@@ -10,6 +11,7 @@ import com.trading.entity.UserEntity;
 import com.trading.repository.AssetRepository;
 import com.trading.service.AssetService;
 
+@Service
 public class AssetServiceImpl implements AssetService {
 	
 	
