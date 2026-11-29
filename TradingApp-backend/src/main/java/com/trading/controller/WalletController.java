@@ -2,10 +2,7 @@ package com.trading.controller;
 
 import static org.springframework.http.HttpStatus.ACCEPTED;
 
-import java.net.http.HttpClient;
-import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +18,6 @@ import com.trading.entity.PaymentOrderEntity;
 import com.trading.entity.UserEntity;
 import com.trading.entity.WalletEntity;
 import com.trading.entity.WalletTransactionEntity;
-import com.trading.enums.WalletTransactionType;
 import com.trading.models.response.PaymentResponse;
 import com.trading.service.OrderService;
 import com.trading.service.PaymentService;

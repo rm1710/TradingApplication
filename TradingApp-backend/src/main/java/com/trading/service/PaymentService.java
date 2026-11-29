@@ -1,6 +1,5 @@
 package com.trading.service;
 
-import com.razorpay.RazorpayException;
 import com.trading.entity.PaymentOrderEntity;
 import com.trading.entity.UserEntity;
 import com.trading.enums.PaymentMethod;
@@ -15,5 +14,5 @@ public interface PaymentService {
 	
 	PaymentResponse createRazorpayPaymentLink(UserEntity user , Long amount) throws Exception;
 	
-	PaymentResponse createStripePaymentLink(UserEntity user, Long amount, Long orderId);
+	PaymentResponse createPayUPaymentLink( UserEntity user, Long amount, Long orderId) throws Exception;
 }

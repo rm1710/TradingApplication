@@ -47,6 +47,7 @@ public class SecurityConfig {
             .authenticationProvider(authenticationProvider())
             .authorizeHttpRequests(auth -> auth
                     .requestMatchers("/auth/**").permitAll()
+                    .requestMatchers("/api/payment/**").authenticated()
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().permitAll())
             .addFilterBefore(jwtAuthenticationFilter,

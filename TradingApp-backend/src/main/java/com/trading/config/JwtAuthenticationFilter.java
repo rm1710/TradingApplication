@@ -1,18 +1,17 @@
 package com.trading.config;
 
+import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
+
 import java.io.IOException;
-
-
 import java.util.List;
 
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.trading.constants.JwtConstant;
@@ -23,51 +22,54 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-	
-	@Autowired
-	private final JwtService jwtService;
 
-	public JwtAuthenticationFilter(JwtService jwtService) {
-		this.jwtService = jwtService;
-	}
+    private final JwtService jwtService;
 
-	@Override
-	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-			throws ServletException, IOException {
-		String header = request.getHeader(JwtConstant.JWT_HEADER);
+    public JwtAuthenticationFilter(JwtService jwtService) {
+        this.jwtService = jwtService;
+    }
 
-		if (header == null || !header.startsWith("Bearer ")) {
-			filterChain.doFilter(request, response);
-			return;
-		}
+    @Override
+    protected void doFilterInternal( HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 
-		String token = header.substring(7);
-		token = header.substring(7);
+        String header = request.getHeader(JwtConstant.JWT_HEADER);
 
-		if (token != null) {
-			
-			try {
+        System.out.println("Authorization Header Present: " + (header != null));
 
-				String email = jwtService.extractEmail(token);
+        if (header == null || !header.startsWith("Bearer ")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-				String authorities = jwtService.extractAuthorities(token);
+        String token = header.substring(7).trim();
 
-				List<GrantedAuthority> authoritiesList = AuthorityUtils
-						.commaSeparatedStringToAuthorityList(authorities);
+        try {
+            String email = jwtService.extractEmail(token);
+            String authorities = jwtService.extractAuthorities(token);
 
-				Authentication auth = new UsernamePasswordAuthenticationToken(email, null, authoritiesList);
+            if (!StringUtils.hasText(email)) {
+                throw new IllegalArgumentException("Email missing from JWT");
+            }
 
-				SecurityContextHolder.getContext().setAuthentication(auth);
-			} catch (Exception e) {
-				response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid JWT Token");
-				return;
-			}
+            List<GrantedAuthority> authoritiesList = AuthorityUtils.commaSeparatedStringToAuthorityList(authorities);
 
-			filterChain.doFilter(request, response);
-		}
-	}
+            Authentication authentication = new UsernamePasswordAuthenticationToken( email, null, authoritiesList);
 
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
+            System.out.println("JWT Email: " + email);
+            System.out.println("JWT Authorities: " + authoritiesList);
+            System.out.println("Authenticated: " + authentication.isAuthenticated());
+
+        } catch (Exception e) {
+            SecurityContextHolder.clearContext();
+            System.out.println("JWT Validation Failed: " + e.getMessage());
+            response.sendError( SC_UNAUTHORIZED, "Invalid JWT Token");
+            return;
+        }
+
+        filterChain.doFilter(request, response);
+    }
 }

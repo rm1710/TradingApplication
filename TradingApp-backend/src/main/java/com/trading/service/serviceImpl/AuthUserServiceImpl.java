@@ -1,8 +1,6 @@
 package com.trading.service.serviceImpl;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -23,112 +21,101 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class AuthUserServiceImpl implements AuthUserService {
-	
-	@Autowired
-	private final UserRepository userRepository;
-	
-	@Autowired
-	private final PasswordEncoder passwordEncoder;
-	
-	@Autowired
-	private final AuthService authService;
-	
-	@Autowired
-	private final TwoFactorOtpService twoFactorOtpService;
-	
-	@Autowired
-	private final EmailService emailService;
 
-	@Override
-	public AuthResponseModel register(UserEntity user) throws Exception {
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthService authService;
+    private final TwoFactorOtpService twoFactorOtpService;
+    private final EmailService emailService;
 
-		UserEntity existingUser = userRepository.findByEmail(user.getEmail());
+    @Override
+    public AuthResponseModel register(UserEntity user) throws Exception {
 
-		if (existingUser != null) {
-		    throw new EmailAlreadyExistsException("Email already exists");
-		}
+        UserEntity existingUser = userRepository.findByEmail(user.getEmail());
 
-		String rawPassword = user.getPassword();
+        if (existingUser != null) {
+            throw new EmailAlreadyExistsException("Email already exists");
+        }
 
-		user.setPassword(passwordEncoder.encode(rawPassword));
+        String rawPassword = user.getPassword();
+        user.setPassword(passwordEncoder.encode(rawPassword));
 
-		userRepository.save(user);
+        userRepository.save(user);
 
-		Authentication authentication = authService.authenticate(user.getEmail(), rawPassword);
+        Authentication authentication =
+                authService.authenticate(user.getEmail(), rawPassword);
 
-		SecurityContextHolder.getContext().setAuthentication(authentication);
+        String jwt = JwtProvider.generateToken(authentication);
 
-		String jwt = JwtProvider.generateToken(authentication);
+        AuthResponseModel response = new AuthResponseModel();
+        response.setJwt(jwt);
+        response.setStatus(true);
+        response.setMessage("Registration Successful");
 
-		AuthResponseModel response = new AuthResponseModel();
-		response.setJwt(jwt);
-		response.setStatus(true);
-		response.setMessage("Registration Successful");
+        return response;
+    }
 
-		return response;
-	}
+    @Override
+    public AuthResponseModel signin(UserEntity user) {
 
-	@Override
-	public AuthResponseModel signin(UserEntity user) {
+        Authentication authentication = authService.authenticate(user.getEmail(), user.getPassword());
 
-		Authentication authentication = authService.authenticate(user.getEmail(), user.getPassword());
+        UserEntity authUser = userRepository.findByEmail(user.getEmail());
 
-		SecurityContextHolder.getContext().setAuthentication(authentication);
+        if (authUser == null) {
+            throw new IllegalArgumentException("User not found");
+        }
 
-		String jwt = JwtProvider.generateToken(authentication);
+        if (authUser.getTwoFactorAuth() != null && authUser.getTwoFactorAuth().isEnabled()) {
 
-		UserEntity authUser = userRepository.findByEmail(user.getEmail());
+            AuthResponseModel response = new AuthResponseModel();
 
-		if (authUser.getTwoFactorAuth().isEnabled()) {
+            response.setMessage("Two factor auth is enabled");
+            response.setTwoFactorAuthEnabled(true);
 
-			AuthResponseModel res = new AuthResponseModel();
+            String otp = OtpUtils.generateOTP();
 
-			res.setMessage("Two factor auth is enabled");
-			res.setTwoFactorAuthEnabled(true);
+            TwoFactorOTPEntity oldTwoFactorOTP =
+                    twoFactorOtpService.findByUserId(authUser.getId());
 
-			String otp = OtpUtils.generateOTP();
+            if (oldTwoFactorOTP != null) {
+                twoFactorOtpService.deleteTwoFactorOtp(oldTwoFactorOTP);
+            }
 
-			TwoFactorOTPEntity oldTwoFactorOTP = twoFactorOtpService.findByUserId(authUser.getId());
+            TwoFactorOTPEntity newTwoFactorOTP = twoFactorOtpService.createTwoFactorOTP(authUser, otp, JwtProvider.generateToken(authentication));
 
-			if (oldTwoFactorOTP != null) {
-				twoFactorOtpService.deleteTwoFactorOtp(oldTwoFactorOTP);
-			}
+            emailService.sendVerificationOtpEmail(user.getEmail(), otp);
 
-			TwoFactorOTPEntity newTwoFactorOTP = twoFactorOtpService.createTwoFactorOTP(authUser, otp, jwt);
+            response.setSession(newTwoFactorOTP.getId());
 
-			emailService.sendVerificationOtpEmail(user.getEmail(), otp);
+            return response;
+        }
 
-			res.setSession(newTwoFactorOTP.getId());
+        AuthResponseModel response = new AuthResponseModel();
+        response.setJwt(JwtProvider.generateToken(authentication));
+        response.setStatus(true);
+        response.setMessage("Login Successful");
 
-			return res;
-		}
+        return response;
+    }
 
-		AuthResponseModel response = new AuthResponseModel();
+    @Override
+    public AuthResponseModel verifyOTP(String otp, String id) throws Exception {
 
-		response.setJwt(jwt);
-		response.setStatus(true);
-		response.setMessage("Login Successful");
+        TwoFactorOTPEntity twoFactorOTP = twoFactorOtpService.findById(id);
 
-		return response;
-	}
+        if (twoFactorOTP != null
+                && twoFactorOtpService.verifyTwoFactorOtp(twoFactorOTP, otp)) {
 
-	@Override
-	public AuthResponseModel verifyOTP(String otp, String id) throws Exception {
+            AuthResponseModel response = new AuthResponseModel();
 
-		TwoFactorOTPEntity twoFactorOTP = twoFactorOtpService.findById(id);
+            response.setMessage("Two factor authentication verified");
+            response.setTwoFactorAuthEnabled(true);
+            response.setJwt(twoFactorOTP.getJwt());
 
-		if (twoFactorOTP != null && twoFactorOtpService.verifyTwoFactorOtp(twoFactorOTP, otp)) {
+            return response;
+        }
 
-			AuthResponseModel res = new AuthResponseModel();
-
-			res.setMessage("Two factor authentication verified");
-
-			res.setTwoFactorAuthEnabled(true);
-			res.setJwt(twoFactorOTP.getJwt());
-
-			return res;
-		}
-
-		throw new Exception("Invalid OTP");
-	}
+        throw new Exception("Invalid OTP");
+    }
 }
