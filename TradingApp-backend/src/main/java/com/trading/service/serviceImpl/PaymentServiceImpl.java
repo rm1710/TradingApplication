@@ -1,6 +1,16 @@
 package com.trading.service.serviceImpl;
 
 
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import static com.trading.enums.PaymentMethod.PAYU;
+import static com.trading.enums.PaymentMethod.RAZORPAY;
+import static com.trading.enums.PaymentOrderStatus.FAILED;
+import static com.trading.enums.PaymentOrderStatus.PENDING;
+import static com.trading.enums.PaymentOrderStatus.SUCCESS;
+import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -8,24 +18,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
 
-import static com.stripe.param.checkout.SessionCreateParams.Mode.PAYMENT;
-import static com.stripe.param.checkout.SessionCreateParams.PaymentMethodType.CARD;
-import static com.trading.enums.PaymentMethod.RAZORPAY;
-import static com.trading.enums.PaymentMethod.STRIPE;
-import static com.trading.enums.PaymentOrderStatus.FAILED;
-import static com.trading.enums.PaymentOrderStatus.PENDING;
-import static com.trading.enums.PaymentOrderStatus.SUCCESS;
-
+import tools.jackson.databind.JsonNode;
 import com.razorpay.Payment;
 import com.razorpay.PaymentLink;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
-import com.stripe.Stripe;
-import com.stripe.exception.StripeException;
-import com.stripe.model.checkout.Session;
-import com.stripe.param.checkout.SessionCreateParams;
 import com.trading.entity.PaymentOrderEntity;
 import com.trading.entity.UserEntity;
 import com.trading.enums.PaymentMethod;
@@ -33,257 +35,301 @@ import com.trading.models.response.PaymentResponse;
 import com.trading.repository.PaymentOrderRepository;
 import com.trading.service.PaymentService;
 
-import jakarta.annotation.PostConstruct;
-
 @Service
 public class PaymentServiceImpl implements PaymentService {
 
-    private static final Logger log = LoggerFactory.getLogger(PaymentServiceImpl.class);
+	private static final Logger log = LoggerFactory.getLogger(PaymentServiceImpl.class);
 
-    private static final String CURRENCY = "INR";
-    private static final long PAISE_MULTIPLIER = 100L;
+	private static final String CURRENCY = "INR";
+	private static final long PAISE_MULTIPLIER = 100L;
 
-    private final PaymentOrderRepository paymentOrderRepository;
+	private final PaymentOrderRepository paymentOrderRepository;
+	private final RestClient restClient;
 
-    @Value("${spring.stripe.api.key}")
-    private String stripeSecretKey;
+	@Value("${spring.razorpay.api.key}")
+	private String apiKey;
 
-    @Value("${spring.razorpay.api.key}")
-    private String apiKey;
+	@Value("${spring.razorpay.api.secret}")
+	private String razorPaySecretKey;
 
-    @Value("${spring.razorpay.api.secret}")
-    private String razorPaySecretKey;
+	@Value("${spring.payu.client.id}")
+	private String payuClientId;
 
-    @Value("${spring.app.frontend-url}")
-    private String frontendUrl;
+	@Value("${spring.payu.client.secret}")
+	private String payuClientSecret;
 
-    public PaymentServiceImpl(PaymentOrderRepository paymentOrderRepository) {
-        this.paymentOrderRepository = paymentOrderRepository;
-    }
+	@Value("${spring.payu.merchant.id}")
+	private String payuMerchantId;
 
-    @PostConstruct
-    public void initializeStripe() {
-        Stripe.apiKey = stripeSecretKey;
-    }
+	@Value("${spring.payu.auth-base-url}")
+	private String payuAuthBaseUrl;
 
+	@Value("${spring.payu.payment-base-url}")
+	private String payuPaymentBaseUrl;
 
-    @Override
-    @Transactional
-    public PaymentOrderEntity createOrder( UserEntity user, Long amount, PaymentMethod paymentMethod) {
+	@Value("${spring.payu.scope}")
+	private String payuScope;
 
-        validateAmount(amount);
+	@Value("${spring.app.frontend-url}")
+	private String frontendUrl;
 
-        if (user == null || paymentMethod == null) {
-            throw new IllegalArgumentException("User and payment method are required");
-        }
+	private volatile String accessToken;
+	private volatile Instant tokenExpiry;
 
-        PaymentOrderEntity paymentOrder = new PaymentOrderEntity();
+	public PaymentServiceImpl(PaymentOrderRepository paymentOrderRepository) {
+		this.paymentOrderRepository = paymentOrderRepository;
+		this.restClient = RestClient.builder().build();
+	}
 
-        paymentOrder.setUser(user);
-        paymentOrder.setAmount(amount);
-        paymentOrder.setPaymentMethod(paymentMethod);
-        paymentOrder.setStatus(PENDING);
+	@Override
+	@Transactional
+	public PaymentOrderEntity createOrder(UserEntity user, Long amount, PaymentMethod paymentMethod) {
 
-        return paymentOrderRepository.save(paymentOrder);
-    }
+		validateAmount(amount);
 
-    // GET PAYMENT ORDER BY ID
+		if (user == null || paymentMethod == null) {
+			throw new IllegalArgumentException("User and payment method are required");
+		}
 
-    @Override
-    @Transactional(readOnly = true)
-    public PaymentOrderEntity getpaymentOrderById(Long id)
-            throws Exception {
+		PaymentOrderEntity paymentOrder = new PaymentOrderEntity();
 
-        if (id == null) {
-            throw new IllegalArgumentException("Payment order ID is required");
-        }
+		paymentOrder.setUser(user);
+		paymentOrder.setAmount(amount);
+		paymentOrder.setPaymentMethod(paymentMethod);
+		paymentOrder.setStatus(PENDING);
 
-        return paymentOrderRepository.findById(id) .orElseThrow(() -> new Exception("Payment order not found"));
-    }
+		return paymentOrderRepository.save(paymentOrder);
+	}
 
-    // PROCEED PAYMENT ORDER
+	@Override
+	@Transactional(readOnly = true)
+	public PaymentOrderEntity getpaymentOrderById(Long id) throws Exception {
+		if (id == null) {
+			throw new IllegalArgumentException("Payment order ID is required");
+		}
+		return paymentOrderRepository.findById(id).orElseThrow(() -> new Exception("Payment order not found"));
+	}
 
-    @Override
-    @Transactional
-    public Boolean ProceedPaymentOrder( PaymentOrderEntity paymentOrder, String paymentId) throws Exception {
+	@Override
+	@Transactional
+	public Boolean ProceedPaymentOrder(PaymentOrderEntity paymentOrder, String paymentId) throws Exception {
 
-        if (paymentOrder == null || !StringUtils.hasText(paymentId)) {
-            throw new IllegalArgumentException( "Payment order and payment ID are required");
-        }
+		if (paymentOrder == null || !StringUtils.hasText(paymentId)) {
+			throw new IllegalArgumentException("Payment order and payment ID are required");
+		}
 
-        if (!PENDING.equals(paymentOrder.getStatus())) {
-            return SUCCESS.equals(paymentOrder.getStatus());
-        }
+		if (!PENDING.equals(paymentOrder.getStatus())) {
+			return SUCCESS.equals(paymentOrder.getStatus());
+		}
 
-        boolean isPaymentSuccessful;
+		boolean isPaymentSuccessful;
 
-        try {
+		try {
 
-            if (RAZORPAY.equals(paymentOrder.getPaymentMethod())) {
-                isPaymentSuccessful = verifyRazorpayPayment(paymentOrder, paymentId);
-            } else if (STRIPE.equals(paymentOrder.getPaymentMethod())) {
-                isPaymentSuccessful = verifyStripePayment(paymentOrder, paymentId);
-            } else {
-                throw new IllegalArgumentException("Unsupported payment method");
-            }
+			if (RAZORPAY.equals(paymentOrder.getPaymentMethod())) {
+				isPaymentSuccessful = verifyRazorpayPayment(paymentOrder, paymentId);
+			} else if (PAYU.equals(paymentOrder.getPaymentMethod())) {
+				isPaymentSuccessful = verifyPayUPayment(paymentOrder, paymentId);
+			} else {
+				throw new IllegalArgumentException("Unsupported payment method");
+			}
 
-            paymentOrder.setStatus(isPaymentSuccessful ? SUCCESS : FAILED);
+			if (isPaymentSuccessful) {
+				paymentOrder.setStatus(SUCCESS);
+			} else {
+				paymentOrder.setStatus(FAILED);
+			}
 
-            paymentOrderRepository.save(paymentOrder);
+			paymentOrderRepository.save(paymentOrder);
 
-            return isPaymentSuccessful;
+			return isPaymentSuccessful;
 
-        } catch (RazorpayException | StripeException e) {
-            log.error( "Payment verification failed for order: {}", paymentOrder.getId(), e);
-            throw new IllegalStateException("Payment verification failed", e);
-        }
-    }
+		} catch (RazorpayException e) {
 
-    // RAZORPAY PAYMENT VERIFICATION
+			log.error("Razorpay verification failed for order: {}", paymentOrder.getId(), e);
 
-    private boolean verifyRazorpayPayment( PaymentOrderEntity paymentOrder, String paymentId) throws RazorpayException {
+			throw new IllegalStateException("Payment verification failed", e);
+		}
+	}
 
-        RazorpayClient razorpay = new RazorpayClient(apiKey, razorPaySecretKey);
+	private boolean verifyRazorpayPayment(PaymentOrderEntity paymentOrder, String paymentId) throws RazorpayException {
 
-        Payment payment = razorpay.payments.fetch(paymentId);
+		RazorpayClient razorpay = new RazorpayClient(apiKey, razorPaySecretKey);
 
-        Integer amount = payment.get("amount");
-        String status = payment.get("status");
-        String currency = payment.get("currency");
+		Payment payment = razorpay.payments.fetch(paymentId);
 
-        long expectedAmount = convertToPaise(paymentOrder.getAmount());
+		if (payment == null) {
+			return false;
+		}
 
-        return "captured".equalsIgnoreCase(status) && amount != null && amount.longValue() == expectedAmount && CURRENCY.equalsIgnoreCase(currency);
-    }
+		return "captured".equalsIgnoreCase(payment.get("status")) && CURRENCY.equalsIgnoreCase(payment.get("currency"))
+				&& payment.get("amount") != null
+				&& ((Number) payment.get("amount")).longValue() == convertToPaise(paymentOrder.getAmount());
+	}
 
-    // STRIPE PAYMENT VERIFICATION
+	private boolean verifyPayUPayment(PaymentOrderEntity paymentOrder, String invoiceNumber) {
 
-    private boolean verifyStripePayment( PaymentOrderEntity paymentOrder, String paymentId) throws StripeException {
+		JsonNode response = restClient.get().uri(payuPaymentBaseUrl + "/payment-links/" + invoiceNumber)
+				.header("Authorization", "Bearer " + getPayUAccessToken()).header("merchantId", payuMerchantId)
+				.retrieve().body(JsonNode.class);
 
-        Session session = Session.retrieve(paymentId);
+		if (response == null || response.path("status").asInt(-1) != 0) {
+			return false;
+		}
 
-        Long amount = session.getAmountTotal();
+		JsonNode result = response.path("result");
 
-        long expectedAmount = convertToPaise(paymentOrder.getAmount());
+		String status = result.path("status").stringValue();
 
-        return "paid".equalsIgnoreCase(session.getPaymentStatus()) && amount != null && amount.longValue() == expectedAmount && CURRENCY.equalsIgnoreCase(session.getCurrency());
-    }
+		BigDecimal amountCollected = result.path("totalAmountCollected").decimalValue();
 
-    // CREATE RAZORPAY PAYMENT LINK
+		return "paid".equalsIgnoreCase(status) && amountCollected.compareTo(BigDecimal.valueOf(paymentOrder.getAmount())) == 0;
+	}
 
-    @Override
-    public PaymentResponse createRazorpayPaymentLink( UserEntity user, Long amount) throws Exception {
+	@Override
+	public PaymentResponse createRazorpayPaymentLink(UserEntity user, Long amount) throws Exception {
 
-        validateAmount(amount);
+		validateAmount(amount);
 
-        if (user == null) {
-            throw new IllegalArgumentException("User is required");
-        }
+		if (user == null) {
+			throw new IllegalArgumentException("User is required");
+		}
 
-        try {
+		try {
 
-            RazorpayClient razorpay = new RazorpayClient(apiKey, razorPaySecretKey);
+			RazorpayClient razorpay = new RazorpayClient(apiKey, razorPaySecretKey);
 
-            JSONObject paymentLinkRequest = new JSONObject();
+			JSONObject paymentLinkRequest = new JSONObject();
 
-            paymentLinkRequest.put("amount", convertToPaise(amount));
+			paymentLinkRequest.put("amount", convertToPaise(amount));
+			paymentLinkRequest.put("currency", CURRENCY);
 
-            paymentLinkRequest.put("currency", CURRENCY);
+			JSONObject customer = new JSONObject();
+			customer.put("name", user.getFullName());
+			customer.put("email", user.getEmail());
 
-            JSONObject customer = new JSONObject();
+			paymentLinkRequest.put("customer", customer);
 
-            customer.put("name", user.getFullName());
-            customer.put("email", user.getEmail());
+			JSONObject notify = new JSONObject();
+			notify.put("email", true);
 
-            paymentLinkRequest.put("customer", customer);
+			paymentLinkRequest.put("notify", notify);
+			paymentLinkRequest.put("reminder_enable", true);
 
-            JSONObject notify = new JSONObject();
+			paymentLinkRequest.put("callback_url", frontendUrl + "/wallet");
 
-            notify.put("email", true);
+			paymentLinkRequest.put("callback_method", "get");
 
-            paymentLinkRequest.put("notify", notify);
-            paymentLinkRequest.put("reminder_enable", true);
+			PaymentLink paymentLink = razorpay.paymentLink.create(paymentLinkRequest);
 
-            paymentLinkRequest.put( "callback_url", frontendUrl + "/wallet");
+			PaymentResponse response = new PaymentResponse();
+			response.setPayment_url(paymentLink.get("short_url"));
 
-            paymentLinkRequest.put("callback_method", "get");
+			return response;
 
-            PaymentLink paymentLink = razorpay.paymentLink.create(paymentLinkRequest);
+		} catch (RazorpayException e) {
 
-            PaymentResponse response = new PaymentResponse();
+			log.error("Razorpay payment link creation failed", e);
 
-            response.setPayment_url( paymentLink.get("short_url"));
+			throw new IllegalStateException("Unable to create Razorpay payment link", e);
+		}
+	}
 
-            return response;
+	@Override
+	public PaymentResponse createPayUPaymentLink(UserEntity user, Long amount, Long orderId) {
 
-        } catch (RazorpayException e) {
+		validateAmount(amount);
 
-            log.error("Razorpay payment link creation failed", e);
+		if (user == null || orderId == null) {
+			throw new IllegalArgumentException("User and order ID are required");
+		}
 
-            throw new RazorpayException(e.getMessage());
-        }
-    }
+		String invoiceNumber = "TRD" + orderId;
 
-    // CREATE STRIPE PAYMENT LINK
+		JSONObject customer = new JSONObject();
+		customer.put("name", user.getFullName());
+		customer.put("email", user.getEmail());
 
-    @Override
-    public PaymentResponse createStripePaymentLink( UserEntity user, Long amount, Long orderId) {
+		JSONObject request = new JSONObject();
 
-        validateAmount(amount);
+		request.put("subAmount", amount);
+		request.put("description", "Trading Application Wallet Deposit");
+		request.put("source", "API");
+		request.put("invoiceNumber", invoiceNumber);
+		request.put("currency", CURRENCY);
+		request.put("maxPaymentsAllowed", 1);
+		request.put("isAmountFilledByCustomer", false);
+		request.put("isPartialPaymentAllowed", false);
+		request.put("viaEmail", false);
+		request.put("viaSms", false);
 
-        if (user == null || orderId == null) {
-            throw new IllegalArgumentException("User and order ID are required");
-        }
+//		request.put("successURL", frontendUrl + "/wallet?order_id=" + orderId);
+		request.put("successURL", "https://test-payment-middleware.payu.in/simulatorResponse");
 
-        try {
+//		request.put("failureURL", frontendUrl + "/payment/cancel?order_id=" + orderId);
+		request.put("failureURL", "https://test-payment-middleware.payu.in/simulatorResponse");
 
-            SessionCreateParams params = SessionCreateParams.builder()
-                    .addPaymentMethodType(CARD)
-                    .setMode(PAYMENT)
-                    .setSuccessUrl( frontendUrl + "/wallet?order_id=" + orderId + "&session_id={CHECKOUT_SESSION_ID}")
-                    .setCancelUrl( frontendUrl + "/payment/cancel?order_id=" + orderId)
-                    .setCustomerEmail(user.getEmail())
-                    .addLineItem(SessionCreateParams.LineItem.builder()
-                            .setQuantity(1L) 
-                            .setPriceData( SessionCreateParams.LineItem.PriceData
-                                            .builder() 
-                                            .setCurrency("inr")
-                                            .setUnitAmount(convertToPaise(amount))
-                                            .setProductData(SessionCreateParams.LineItem
-                                                            .PriceData.ProductData
-                                                            .builder()
-                                                            .setName("Top up wallet")
-                                                            .build())
-                                            .build())
-                            .build())
-                    .build();
-            Session session = Session.create(params);
+		request.put("customer", customer);
 
-            PaymentResponse response = new PaymentResponse();
+		JsonNode response = restClient.post().uri(payuPaymentBaseUrl + "/payment-links")
+				.contentType(APPLICATION_JSON).header("Authorization", "Bearer " + getPayUAccessToken())
+				.header("merchantId", payuMerchantId).body(request.toString()).retrieve().body(JsonNode.class);
 
-            response.setPayment_url(session.getUrl());
+		if (response == null || response.path("status").asInt(-1) != 0) {
+			String message = response == null ? "Empty response from PayU" : response.path("message").stringValue("PayU payment link creation failed");
+			throw new IllegalStateException(message);
+		}
 
-            return response;
+		String paymentUrl = response.path("result").path("paymentLink").stringValue();
 
-        } catch (StripeException e) {
+		if (!StringUtils.hasText(paymentUrl)) {
+			throw new IllegalStateException("PayU payment URL not received");
+		}
 
-            log.error("Stripe payment session creation failed", e);
+		PaymentResponse paymentResponse = new PaymentResponse();
+		paymentResponse.setPayment_url(paymentUrl);
 
-            throw new IllegalStateException("Unable to create Stripe payment session", e);
-        }
-    }
+		return paymentResponse;
+	}
 
+	private synchronized String getPayUAccessToken() {
 
-    private void validateAmount(Long amount) {
+		if (StringUtils.hasText(accessToken) && tokenExpiry != null
+				&& Instant.now().plusSeconds(60).isBefore(tokenExpiry)) {
+			return accessToken;
+		}
 
-        if (amount == null || amount <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero");
-        }
-    }
+		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
 
+		formData.add("client_id", payuClientId);
+		formData.add("client_secret", payuClientSecret);
+		formData.add("grant_type", "client_credentials");
+		formData.add("scope", payuScope);
 
-    private long convertToPaise(Long amount) {
+		JsonNode response = restClient.post().uri(payuAuthBaseUrl + "/oauth/token").contentType(APPLICATION_FORM_URLENCODED).body(formData).retrieve().body(JsonNode.class);
 
+		if (response == null || !StringUtils.hasText(response.path("access_token").stringValue())) {
+
+			throw new IllegalStateException("Unable to generate PayU access token");
+		}
+
+		accessToken = response.path("access_token").stringValue();
+
+		long expiresIn = response.path("expires_in").asLong(3600);
+
+		tokenExpiry = Instant.now().plusSeconds(expiresIn);
+
+		return accessToken;
+	}
+
+	private void validateAmount(Long amount) {
+
+		if (amount == null || amount <= 0) {
+			throw new IllegalArgumentException("Amount must be greater than zero");
+		}
+	}
+
+	private long convertToPaise(Long amount) {
 		return Math.multiplyExact(amount, PAISE_MULTIPLIER);
 	}
 }

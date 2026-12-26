@@ -1,10 +1,8 @@
 package com.trading.service.serviceImpl;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -13,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -22,328 +22,241 @@ import com.trading.entity.CoinEntity;
 import com.trading.models.RoiModel;
 import com.trading.repository.CoinRepository;
 import com.trading.service.CoinService;
+import com.trading.utils.*;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CoinServiceImpl implements CoinService {
 
-	@Autowired
-	private final CoinRepository coinRepository;
+    private final CoinRepository coinRepository;
+    private final ObjectMapper objectMapper;
+    private RestTemplate restTemplate;
+
+    @Value("${spring.coin-api.coin-gecko.base-url}")
+    private String coinGeckoBaseUrl;
+
+    @Value("${spring.coin-api.coin-gecko.api-key}")
+    private String coinGeckoApiKey;
+
+    @Value("${spring.coin-api.coin-gecko.vs-currency}")
+    private String vsCurrency;
+
+    @Value("${spring.coin-api.coin-gecko.per-page}")
+    private int perPage;
+
+    @Override
+    public List<CoinEntity> getCoinList(int page) throws Exception {
+
+        String coinUrl = coinGeckoBaseUrl + "/coins/markets" + "?vs_currency=" + vsCurrency + "&per_page=" + perPage
+                + "&page=" + page + "&api_key=" + coinGeckoApiKey;
+
+        try {
+
+            HttpHeaders headers = new HttpHeaders();
+            HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
+            ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
+            log.info("CoinGecko coin list response received successfully");
+            List<CoinEntity> coinList = objectMapper.readValue(response.getBody(), new TypeReference<List<CoinEntity>>() { });
+            return coinList;
 
-	@Autowired
-	private final ObjectMapper objectMapper;
+        } catch (HttpClientErrorException | HttpServerErrorException e) {
+            log.error("CoinGecko API Error: {}", e.getMessage());
+            throw new Exception(e.getMessage());
+        }
+    }
 
-	@Value("${spring.coin-api.coin-gecko.base-url}")
-	private String coinGeckoBaseUrl;
+    @Override
+    public String getMarketChart(String coinId, int days) {
 
-	@Value("${spring.coin-api.coin-gecko.api-key}")
-	private String coinGeckoApiKey;
+        String coinUrl = coinGeckoBaseUrl + "/coins/" + coinId + "/market_chart" + "?vs_currency=" + vsCurrency
+                + "&days=" + days + "&api_key=" + coinGeckoApiKey;
 
-	@Value("${spring.coin-api.coin-gecko.vs-currency}")
-	private String vsCurrency;
+        try {
 
-	@Value("${spring.coin-api.coin-gecko.per-page}")
-	private int perPage;
+            HttpHeaders headers = new HttpHeaders();
+            HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
+            ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
+            log.info("Market chart fetched successfully for coin: {}", coinId);
+            return response.getBody();
 
-	@Override
-	public List<CoinEntity> getCoinList(int page) throws Exception {
+        } catch (HttpClientErrorException | HttpServerErrorException e) {
+            log.error("CoinGecko API Error for coin {}: {}", coinId, e.getMessage());
+            return null;
+        }
+    }
 
-		String coinUrl = coinGeckoBaseUrl + "/coins/markets" + "?vs_currency=" + vsCurrency + "&per_page=" + perPage
-				+ "&page=" + page + "&api_key=" + coinGeckoApiKey;
+    @Override
+    public String getCoinDetails(String coinId) throws Exception {
 
-		RestTemplate restTemplate = new RestTemplate();
+        String coinUrl = coinGeckoBaseUrl + "/coins/" + coinId;
 
-		try {
+        try {
 
-			HttpHeaders headers = new HttpHeaders();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setAccept(List.of(APPLICATION_JSON));
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+             
+            ResponseEntity<String> response = restTemplate.exchange(coinUrl, GET, entity, String.class);
 
-			HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
+            String responseBody = response.getBody();
 
-			ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
+            if (responseBody == null || responseBody.isBlank()) {
+                throw new Exception("Empty response received from CoinGecko API");
+            }
 
-			System.out.println("Response: " + response.getBody());
+            JsonNode jsonNode = objectMapper.readTree(responseBody);
 
-			List<CoinEntity> coinList = objectMapper.readValue(response.getBody(),
-					new TypeReference<List<CoinEntity>>() {
-					});
+            JsonNode marketData = jsonNode.path("market_data");
 
-			return coinList;
+            if (marketData.isMissingNode() || marketData.isNull()) {
+                throw new Exception("Market data not found for coin: " + coinId);
+            }
 
-		} catch (HttpClientErrorException | HttpServerErrorException e) {
+            CoinEntity coin = new CoinEntity();
 
-			throw new Exception(e.getMessage());
-		}
-	}
+            coin.setId(CoinJsonUtil.getText(jsonNode, "id"));
+            coin.setName(CoinJsonUtil.getText(jsonNode, "name"));
+            coin.setSymbol(CoinJsonUtil.getText(jsonNode, "symbol"));
+            coin.setImage(CoinJsonUtil.getText(jsonNode.path("image"), "large"));
+            coin.setCurrentPrice(CoinJsonUtil.getCurrencyDecimal(marketData, "current_price"));
+            coin.setMarketCap(CoinJsonUtil.getCurrencyDecimal(marketData, "market_cap"));
+            coin.setMarketCapRank(CoinJsonUtil.getInteger(jsonNode, "market_cap_rank"));
+            coin.setFullyDilutedValuation(CoinJsonUtil.getCurrencyDecimal(marketData, "fully_diluted_valuation"));
+            coin.setTotalVolume(CoinJsonUtil.getCurrencyDecimal(marketData, "total_volume"));
+            coin.setHigh24h(CoinJsonUtil.getCurrencyDecimal(marketData, "high_24h"));
+            coin.setLow24h(CoinJsonUtil.getCurrencyDecimal(marketData, "low_24h"));
+            coin.setPriceChange24h(CoinJsonUtil.getCurrencyDecimal(marketData, "price_change_24h"));
+            coin.setPriceChangePercentage24h(CoinJsonUtil.getDecimal(marketData, "price_change_percentage_24h"));
+            coin.setMarketCapChange24h(CoinJsonUtil.getDecimal(marketData, "market_cap_change_24h"));
+            coin.setMarketCapChangePercentage24h(CoinJsonUtil.getDecimal(marketData, "market_cap_change_percentage_24h"));
+            coin.setCirculatingSupply(CoinJsonUtil.getDecimal(marketData, "circulating_supply"));
+            coin.setTotalSupply(CoinJsonUtil.getDecimal(marketData, "total_supply"));
+            coin.setMaxSupply(CoinJsonUtil.getDecimal(marketData, "max_supply"));
+            coin.setAth(CoinJsonUtil.getCurrencyDecimal(marketData, "ath"));
+            coin.setAthChangePercentage(CoinJsonUtil.getCurrencyDecimal(marketData, "ath_change_percentage"));
+            coin.setAthDate(CoinJsonUtil.getInstant(marketData, "ath_date"));
+            coin.setAtl(CoinJsonUtil.getCurrencyDecimal(marketData, "atl"));
+            coin.setAtlChangePercentage(CoinJsonUtil.getCurrencyDecimal(marketData, "atl_change_percentage"));
+            coin.setAtlDate(CoinJsonUtil.getInstant(marketData, "atl_date"));
 
-	@Override
-	public String getMarketChart(String coinId, int days) {
+            JsonNode roi = jsonNode.path("roi");
 
-		String coinUrl = coinGeckoBaseUrl + "/coins/" + coinId + "/market_chart" + "?vs_currency=" + vsCurrency
-				+ "&days=" + days + "&api_key=" + coinGeckoApiKey;
+            if (!roi.isMissingNode() && !roi.isNull()) {
 
-		RestTemplate restTemplate = new RestTemplate();
+                RoiModel roiModel = new RoiModel();
 
-		try {
+                roiModel.setTimes(CoinJsonUtil.getDecimal(roi, "times"));
+                roiModel.setCurrency(CoinJsonUtil.getText(roi, "currency"));
+                roiModel.setPercentage(CoinJsonUtil.getDecimal(roi, "percentage"));
 
-			HttpHeaders headers = new HttpHeaders();
+                coin.setRoi(roiModel);
+            }
 
-			HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
+            coin.setLastUpdated(CoinJsonUtil.getInstant(jsonNode, "last_updated"));
 
-			ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
+            coinRepository.save(coin);
 
-			System.out.println("Response: " + response.getBody());
+            log.info("Coin details fetched and saved successfully for: {}", coinId);
 
-			return response.getBody();
+            return responseBody;
 
-		} catch (HttpClientErrorException | HttpServerErrorException e) {
+        } catch (HttpStatusCodeException e) {
+            log.error("CoinGecko API Error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
+            throw e;
 
-			System.out.println("CoinGecko API Error: " + e.getMessage());
+        } catch (ResourceAccessException e) {
+            log.error("CoinGecko Connection Error: {}", e.getMessage());
+            throw new Exception("Unable to connect to CoinGecko API. Please try again later.", e);
 
-			return null;
-		}
-	}
+        } catch (Exception e) {
+            log.error("Error fetching coin details for {}: {}", coinId, e.getMessage());
+            throw e;
+        }
+    }
 
-	@Override
-	public String getCoinDetails(String coinId) throws Exception {
+    @Override
+    public CoinEntity findById(String coinId) throws Exception {
 
-		String coinUrl = coinGeckoBaseUrl + "/coins/" + coinId;
+        Optional<CoinEntity> optionalCoin = coinRepository.findById(coinId);
 
-		RestTemplate restTemplate = new RestTemplate();
+        if (optionalCoin.isEmpty()) {
+            throw new Exception("coin not found");
+        }
 
-		try {
+        return optionalCoin.get();
+    }
 
-			HttpHeaders headers = new HttpHeaders();
+    @Override
+    public String searchCoin(String keyword) {
 
-			headers.set("Accept", "application/json");
+        String coinUrl = coinGeckoBaseUrl + "search?query=" + keyword;
 
-			HttpEntity<Void> entity = new HttpEntity<>(headers);
+        try {
 
-			ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
+            HttpHeaders headers = new HttpHeaders();
+            HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
 
-			JsonNode jsonNode = objectMapper.readTree(response.getBody());
+            ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
 
-			CoinEntity coin = new CoinEntity();
+            log.info("Coin search completed successfully for keyword: {}", keyword);
 
-			coin.setId(jsonNode.get("id").asText());
+            return response.getBody();
 
-			coin.setName(jsonNode.get("name").asText());
+        } catch (HttpClientErrorException | HttpServerErrorException e) {
+            log.error("CoinGecko API Error: {}", e.getMessage());
+            return null;
+        }
+    }
 
-			coin.setSymbol(jsonNode.get("symbol").asText());
+    @Override
+    public String getTop50CoinsByMarketCapRank() {
 
-			coin.setImage(jsonNode.get("image").get("large").asText());
+        String coinUrl = coinGeckoBaseUrl + "/coins/markets" + "?vs_currency=" + vsCurrency + "&order=market_cap_desc"
+                + "&per_page=" + perPage + "&page=1";
 
-			JsonNode marketData = jsonNode.get("market_data");
+        try {
 
-			coin.setCurrentPrice(marketData.get("current_price").get("inr").decimalValue());
+            HttpHeaders headers = new HttpHeaders();
+            HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
 
-			coin.setMarketCap(marketData.get("market_cap").get("inr").decimalValue());
+            ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
 
-			coin.setMarketCapRank(marketData.get("market_cap_rank").asInt());
+            log.info("Top coins fetched successfully");
 
-			coin.setFullyDilutedValuation(marketData.get("fully_diluted_valuation").get("inr").decimalValue());
+            return response.getBody();
 
-			coin.setTotalVolume(marketData.get("total_volume").get("inr").decimalValue());
+        } catch (HttpClientErrorException | HttpServerErrorException e) {
 
-			coin.setHigh24h(marketData.get("high_24h").get("inr").decimalValue());
+            log.error("CoinGecko API Error: {}", e.getMessage());
+            throw e;
+        }
+    }
 
-			coin.setLow24h(marketData.get("low_24h").get("inr").decimalValue());
+    @Override
+    public String getTradingCoins() {
 
-			coin.setPriceChange24h(marketData.get("price_change_24h").get("inr").decimalValue());
+        String coinUrl = coinGeckoBaseUrl + "/search/trending";
 
-			coin.setPriceChangePercentage24h(marketData.get("price_change_percentage_24h").decimalValue());
+        try {
 
-			coin.setMarketCapChange24h(marketData.get("market_cap_change_24h").decimalValue());
+            HttpHeaders headers = new HttpHeaders();
+            HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
 
-			coin.setMarketCapChangePercentage24h(marketData.get("market_cap_change_percentage_24h").decimalValue());
+            ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
 
-			coin.setCirculatingSupply(marketData.get("circulating_supply").decimalValue());
+            return response.getBody();
 
-			coin.setTotalSupply(marketData.get("total_supply").decimalValue());
+        } catch (HttpClientErrorException | HttpServerErrorException e) {
 
-			if (marketData.get("max_supply") != null && !marketData.get("max_supply").isNull()) {
-
-				coin.setMaxSupply(marketData.get("max_supply").decimalValue());
-			}
-
-			JsonNode ath = marketData.get("ath");
-
-			JsonNode athChangePercentage = marketData.get("ath_change_percentage");
-
-			JsonNode athDate = marketData.get("ath_date");
-
-			if (ath != null && ath.get("inr") != null) {
-
-				coin.setAth(ath.get("inr").decimalValue());
-			}
-
-			if (athChangePercentage != null && athChangePercentage.get("inr") != null) {
-
-				coin.setAthChangePercentage(athChangePercentage.get("inr").decimalValue());
-			}
-
-			if (athDate != null && athDate.get("inr") != null) {
-
-				coin.setAthDate(Instant.parse(athDate.get("inr").asText()));
-			}
-
-			JsonNode atl = marketData.get("atl");
-
-			JsonNode atlChangePercentage = marketData.get("atl_change_percentage");
-
-			JsonNode atlDate = marketData.get("atl_date");
-
-			if (atl != null && atl.get("inr") != null) {
-
-				coin.setAtl(atl.get("inr").decimalValue());
-			}
-
-			if (atlChangePercentage != null && atlChangePercentage.get("inr") != null) {
-
-				coin.setAtlChangePercentage(atlChangePercentage.get("inr").decimalValue());
-			}
-
-			if (atlDate != null && atlDate.get("inr") != null) {
-
-				coin.setAtlDate(Instant.parse(atlDate.get("inr").asText()));
-			}
-
-			JsonNode roi = jsonNode.get("roi");
-
-			if (roi != null && !roi.isNull()) {
-
-				RoiModel roiModel = new RoiModel();
-
-				JsonNode times = roi.get("times");
-				JsonNode currency = roi.get("currency");
-				JsonNode percentage = roi.get("percentage");
-
-				if (times != null && !times.isNull()) {
-					roiModel.setTimes(times.decimalValue());
-				}
-
-				if (currency != null && !currency.isNull()) {
-					roiModel.setCurrency(currency.asText());
-				}
-
-				if (percentage != null && !percentage.isNull()) {
-					roiModel.setPercentage(percentage.decimalValue());
-				}
-
-				coin.setRoi(roiModel);
-			}
-
-			JsonNode lastUpdated = jsonNode.get("last_updated");
-
-			if (lastUpdated != null && !lastUpdated.isNull()) {
-
-				coin.setLastUpdated(Instant.parse(lastUpdated.asText()));
-			}
-
-			coinRepository.save(coin);
-
-			return response.getBody();
-
-		} catch (HttpClientErrorException | HttpServerErrorException e) {
-
-			System.out.println("CoinGecko API Error: " + e.getMessage());
-
-			throw e;
-		}
-	}
-
-	@Override
-	public CoinEntity findById(String coinId) throws Exception {
-
-		Optional<CoinEntity> optionalCoin = coinRepository.findById(coinId);
-
-		if (optionalCoin.isEmpty()) {
-			throw new Exception("coin not found");
-		}
-
-		return optionalCoin.get();
-	}
-
-	@Override
-	public String searchCoin(String keyword) {
-
-		String coinUrl = coinGeckoBaseUrl + "search?query=" + keyword;
-
-		RestTemplate restTemplate = new RestTemplate();
-
-		try {
-
-			HttpHeaders headers = new HttpHeaders();
-
-			HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
-
-			ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
-
-			System.out.println("Response: " + response.getBody());
-
-			return response.getBody();
-
-		} catch (HttpClientErrorException | HttpServerErrorException e) {
-
-			System.out.println("CoinGecko API Error: " + e.getMessage());
-
-			return null;
-		}
-	}
-
-	@Override
-	public String getTop50CoinsByMarketCapRank() {
-
-		String coinUrl = coinGeckoBaseUrl + "/coins/markets" + "?vs_currency=" + vsCurrency + "&order=market_cap_desc"
-				+ "&per_page=" + perPage + "&page=1";
-
-		RestTemplate restTemplate = new RestTemplate();
-
-		try {
-
-			HttpHeaders headers = new HttpHeaders();
-
-			HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
-
-			ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
-
-			System.out.println("Response: " + response.getBody());
-
-			return response.getBody();
-
-		} catch (HttpClientErrorException | HttpServerErrorException e) {
-
-			System.out.println("CoinGecko API Error: " + e.getMessage());
-
-			throw e;
-		}
-	}
-
-	@Override
-	public String getTradingCoins() {
-
-		String coinUrl = coinGeckoBaseUrl + "/search/trending";
-
-		RestTemplate restTemplate = new RestTemplate();
-
-		try {
-
-			HttpHeaders headers = new HttpHeaders();
-
-			HttpEntity<String> entity = new HttpEntity<>("parameters", headers);
-
-			ResponseEntity<String> response = restTemplate.exchange(coinUrl, HttpMethod.GET, entity, String.class);
-
-			System.out.println("Response: " + response.getBody());
-
-			return response.getBody();
-
-		} catch (HttpClientErrorException | HttpServerErrorException e) {
-
-			System.out.println("CoinGecko API Error: " + e.getMessage());
-
-			throw e;
-		}
-	}
+            log.error("CoinGecko API Error: {}", e.getMessage());
+            throw e;
+        }
+    }
 }

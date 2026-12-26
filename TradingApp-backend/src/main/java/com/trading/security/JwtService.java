@@ -12,24 +12,27 @@ import io.jsonwebtoken.security.Keys;
 
 @Service
 public class JwtService {
-	final SecretKey key= Keys.hmacShaKeyFor(JwtConstant.SECRET_KEY.getBytes());
-	
+
+	private final SecretKey key = Keys.hmacShaKeyFor(JwtConstant.SECRET_KEY.getBytes());
+
 	public Claims extractClaims(String token) {
-		Claims claims = Jwts.parser()
-		        .verifyWith(key)
-		        .build()
-		        .parseSignedClaims(token)
-		        .getPayload();
-		
-		return claims;
+		return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
 	}
 
 	public String extractEmail(String token) {
 		return extractClaims(token).get("email", String.class);
-	}	
-	
-	public String extractAuthorities(String token) {
+	}
 
-        return extractClaims(token).get("authorities", String.class);
-    }
+	public String extractAuthorities(String token) {
+		return extractClaims(token).get("authorities", String.class);
+	}
+
+	public boolean validateToken(String token) {
+		try {
+			extractClaims(token);
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
+	}
 }

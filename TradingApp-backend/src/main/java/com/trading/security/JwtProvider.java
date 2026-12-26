@@ -9,7 +9,6 @@ import javax.crypto.SecretKey;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import com.trading.constants.JwtConstant;
@@ -20,46 +19,39 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtProvider {
 
-    private static final SecretKey key =
-            Keys.hmacShaKeyFor(JwtConstant.SECRET_KEY.getBytes());
+	private static final SecretKey key = Keys.hmacShaKeyFor(JwtConstant.SECRET_KEY.getBytes());
 
-    private final JwtService jwtService;
+	private final JwtService jwtService;
 
-    public JwtProvider(JwtService jwtService,
-                       CustomUserDetailsService customUserDetailsService,
-                       PasswordEncoder passwordEncoder) {
-        this.jwtService = jwtService;
-    }
+	public JwtProvider(JwtService jwtService) {
+		this.jwtService = jwtService;
+	}
 
+	public static String generateToken(Authentication auth) {
 
-    public static String generateToken(Authentication auth) {
-        String roles = populateAuthorities(auth.getAuthorities());
+		String roles = populateAuthorities(auth.getAuthorities());
 
-        return Jwts.builder()
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 86400000))
-                .claim("email", auth.getName())
-                .claim("authorities", roles)
-                .signWith(key)
-                .compact();
-    }
+		return Jwts.builder().issuedAt(new Date()).expiration(new Date(System.currentTimeMillis() + 86400000))
+				.claim("email", auth.getName()).claim("authorities", roles).signWith(key).compact();
+	}
 
-    public String getEmailFromToken(String token) {
-        if (token.startsWith("Bearer ")) {
-            token = token.substring(7);
-        }
-        return jwtService.extractEmail(token);
-    }
+	public String getEmailFromToken(String token) {
 
-    private static String populateAuthorities(
-            Collection<? extends GrantedAuthority> authorities) {
+		if (token.startsWith("Bearer ")) {
+			token = token.substring(7);
+		}
 
-        Set<String> auth = new HashSet<>();
+		return jwtService.extractEmail(token);
+	}
 
-        for (GrantedAuthority authority : authorities) {
-            auth.add(authority.getAuthority());
-        }
+	private static String populateAuthorities(Collection<? extends GrantedAuthority> authorities) {
 
-        return String.join(",", auth);
-    }
+		Set<String> auth = new HashSet<>();
+
+		for (GrantedAuthority authority : authorities) {
+			auth.add(authority.getAuthority());
+		}
+
+		return String.join(",", auth);
+	}
 }

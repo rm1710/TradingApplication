@@ -1,5 +1,5 @@
 package com.trading.enums;
 
 public enum PaymentMethod {
-	RAZORPAY, STRIPE
+	RAZORPAY, PAYU
 }
