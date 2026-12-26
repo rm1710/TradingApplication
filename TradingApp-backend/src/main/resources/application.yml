@@ -1,10 +1,9 @@
 server:
   port: 8000
-  
+
 logging:
   level:
-   org.springframework.security: TRACE
-
+    org.springframework.security: TRACE
 
 spring:
   application:
@@ -33,17 +32,15 @@ spring:
       per-page: 50
 
   payu:
-     client:
-       id: ${PAYU_CLIENT_ID}
-       secret: ${PAYU_CLIENT_SECRET}
-
-     merchant:
-       id: ${PAYU_MERCHANT_ID}
-       key: ${PAYU_MERCHANT_KEY}
-#       salt: ${PAYU_MERCHANT_SALT}
-     auth-base-url: ${PAYU_AUTH_BASE_URL}
-     payment-base-url: ${PAYU_PAYMENT_BASE_URL}
-     scope: create_payment_links update_payment_links read_payment_links
+    client:
+      id: ${PAYU_CLIENT_ID}
+      secret: ${PAYU_CLIENT_SECRET}
+    merchant:
+      id: ${PAYU_MERCHANT_ID}
+      key: ${PAYU_MERCHANT_KEY}
+    auth-base-url: ${PAYU_AUTH_BASE_URL}
+    payment-base-url: ${PAYU_PAYMENT_BASE_URL}
+    scope: create_payment_links update_payment_links read_payment_links
 
   razorpay:
     api:
@@ -52,4 +49,3 @@ spring:
 
   app:
     frontend-url: ${FRONTEND_URL}
-

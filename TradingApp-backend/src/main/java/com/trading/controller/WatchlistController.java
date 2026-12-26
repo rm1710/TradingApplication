@@ -31,9 +31,7 @@ public class WatchlistController {
 	@GetMapping("/user")
 	public ResponseEntity<WatchlistEntity> getUserWatchlist(@RequestHeader("Authorization") String jwt) throws Exception{
 		UserEntity user = userService.findUserProfileByJwt(jwt);
-		
 		WatchlistEntity watchlist= watchlistService.findUserWatchlist(user.getId());
-		
 		return ResponseEntity.ok(watchlist);
 	}
 	

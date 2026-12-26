@@ -1,7 +1,5 @@
 package com.trading.config;
 
-import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
-
 import java.io.IOException;
 import java.util.List;
 
@@ -14,7 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.trading.constants.JwtConstant;
+import static com.trading.constants.JwtConstant.JWT_HEADER;
+import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
+
 import com.trading.security.JwtService;
 
 import jakarta.servlet.FilterChain;
@@ -34,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal( HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 
-        String header = request.getHeader(JwtConstant.JWT_HEADER);
+        String header = request.getHeader(JWT_HEADER);
 
         System.out.println("Authorization Header Present: " + (header != null));
 
